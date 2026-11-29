@@ -2,7 +2,8 @@ name: ParkPulse synchronization audit
 
 on:
   push:
-    branches: [main]
+    branches: [main, revision/camera-automated]
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -10,16 +11,40 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify required source files are present
+        run: |
+          for f in server.py db_schema.py demo_data.py seed_demo.py import_legacy.py \
+                   vision_worker.py camera_manager.py gate.html requirements-vision.txt \
+                   tests/test_live_sync.py tests/test_vision_worker.py \
+                   tests/test_camera_manager.py tests/test_schema_migration.py tests/browser_smoke.js \
+                   README_START_HERE.md QA_SUMMARY.md ATTRIBUTION.md PROGRESS.md; do
+            test -s "$f" || { echo "Missing or empty: $f"; exit 1; }
+          done
+
+      - name: Check patch whitespace
+        run: git diff --check
+
       - name: Check Python source syntax
-        run: python -m py_compile server.py
+        run: >-
+          python -m py_compile server.py db_schema.py demo_data.py seed_demo.py
+          import_legacy.py vision_worker.py camera_manager.py tests/test_live_sync.py
+          tests/test_vision_worker.py tests/test_camera_manager.py
+          tests/test_schema_migration.py
+
       - name: Check embedded JavaScript syntax
         run: |
           node - <<'NODE'
           const fs=require('fs'),vm=require('vm');
-          for(const file of ['index.html','FlowBoard.html','StageBoard.html']){
+          for(const file of ['index.html','FlowBoard.html','StageBoard.html','gate.html']){
             const page=fs.readFileSync(file,'utf8');
             const scripts=[...page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)];
             if(!scripts.length)throw Error('Missing script: '+file);
@@ -27,14 +52,50 @@ jobs:
             console.log('JavaScript parsed:',file);
           }
           NODE
-      - name: Verify shared occupancy records and Flowboard links
+
+      - name: Check browser test syntax
+        run: node --check tests/browser_smoke.js
+
+      - name: Check generated-file ignore coverage
+        run: |
+          for pattern in 'parkpulse.db' 'camera_keys.json' '.camera/' 'demo_plates.json' \
+                         'demo_assets/' 'node_modules/' '*.pt' '.venv/' \
+                         'playwright-report/' '*-audit.png'; do
+            grep -Fq "$pattern" .gitignore || { echo "Missing .gitignore pattern: $pattern"; exit 1; }
+          done
+
+      - name: Check documentation for demo and evidence instructions
+        run: |
+          grep -q 'PowerShell' README_START_HERE.md
+          grep -q 'paper-plate' README_START_HERE.md
+          grep -q 'PYTHONPATH' README_START_HERE.md
+          grep -q 'Troubleshooting' README_START_HERE.md
+          grep -q 'Evidence' README_START_HERE.md
+          grep -q '127.0.0.1' README_START_HERE.md
+
+      - name: Scan tracked source for private keys and provider tokens
+        run: |
+          if git grep -nE 'BEGIN (RSA|OPENSSH|EC|DSA) PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20}|sk-[A-Za-z0-9]{24}' -- . ':!node_modules'; then
+            echo 'Potential credential found in tracked source'; exit 1
+          fi
+
+      - name: Verify optional vision dependency manifest
+        run: |
+          for package in ultralytics easyocr opencv-python numpy torch torchvision; do
+            grep -qi "$package" requirements-vision.txt || { echo "Missing vision dependency: $package"; exit 1; }
+          done
+
+      - name: Run Python regression suites
         run: python -m unittest discover -s tests -v
+
       - name: Install browser test runtime
         run: |
-          npm install --no-save playwright
+          npm install --no-save playwright@1.55.0
           npx playwright install --with-deps chromium
-      - name: Test actual role-screen updates and homepage Flowboard preview
+
+      - name: Test role screens, Gate kiosk and Flow Board preview
         run: node tests/browser_smoke.js
+
       - name: Upload visual QA screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -43,4 +104,5 @@ jobs:
           path: |
             homepage-audit.png
             flowboard-audit.png
+            gate-audit.png
           if-no-files-found: ignore

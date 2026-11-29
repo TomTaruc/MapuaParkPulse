@@ -67,14 +67,13 @@ header{height:auto;min-height:0;flex:0 0 auto;display:flex;flex-direction:column
     <div><strong id="liveStatus">ParkPulse V6 · Working prototype</strong><div class="live-sub">This is the unchanged V6 interface running on the same demonstration server.</div></div>
     <div class="live-actions">
       <button type="button" id="switchStudent" onclick="openLive('student')">Student</button>
-      <button type="button" id="switchGuard" onclick="openLive('guard')">Guard</button>
+      <button type="button" id="switchGuard" disabled title="Guard is retired; screens are historical artwork only">Guard (historical)</button>
       <button type="button" id="switchAdmin" onclick="openLive('admin')">Admin</button>
       <button type="button" onclick="closeLive()">← Back to Flow Board</button>
     </div>
   </div>
   <div id="liveFrameHost" style="width:100%;height:calc(100vh - 59px);min-height:0;flex:1;position:relative;overflow:hidden;background:white">
     <iframe id="liveStudent" title="ParkPulse V6 Student live website" data-role="student" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;display:none" loading="eager"></iframe>
-    <iframe id="liveGuard" title="ParkPulse V6 Guard live website" data-role="guard" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;display:none" loading="eager"></iframe>
     <iframe id="liveAdmin" title="ParkPulse V6 Administrator live website" data-role="admin" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;display:none" loading="eager"></iframe>
   </div>
 </div>
@@ -95,8 +94,8 @@ function transform(){stage.style.transform='translate('+px+'px,'+py+'px) scale('
 function zoomTo(z,x,y){const newZ=Math.min(1.45,Math.max(.19,z));const vp=view.getBoundingClientRect();x=x??vp.width/2;y=y??vp.height/2;const sx=(x-px)/zoom,sy=(y-py)/zoom;px=x-sx*newZ;py=y-sy*newZ;zoom=newZ;transform()}
 function fit(){const w=view.clientWidth,h=view.clientHeight,zw=w/2480,zh=h/2730;zoom=Math.min(zw,zh,.96)*.91;px=(w-2480*zoom)/2;py=(h-2730*zoom)/2;transform()}
 function focusOn(id){let s=byId[id];if(!s)return;let z=Math.max(.47,zoom);zoom=z;px=view.clientWidth/2-(s.x+CARD_W/2)*zoom;py=view.clientHeight/2-(s.y+CARD_H/2)*zoom;transform()}
-function select(id){selected=id;document.querySelectorAll('.node').forEach(n=>n.classList.toggle('selected',n.id==='node-'+id));drawLinks();let s=byId[id];const out=edges.filter(e=>e.source===id),incoming=edges.filter(e=>e.target===id);const info=document.getElementById('info');info.classList.add('visible');document.getElementById('infoBody').innerHTML='<div class="role">'+s.role+'</div><h2>'+s.label+'</h2><p>'+s.note+'</p><h3>Goes to</h3><ul>'+(out.length?out.map(e=>'<li><button data-goto="'+e.target+'">'+byId[e.target].label+'</button> · '+e.label+'</li>').join(''):'<li>None</li>')+'</ul><h3>Reached from</h3><ul>'+(incoming.length?incoming.map(e=>'<li><button data-goto="'+e.source+'">'+byId[e.source].label+'</button></li>').join(''):'<li>Entry point</li>')+'</ul><button class="action" id="showScreen">Open exact V6 screenshot</button><button class="action launch" id="openLiveScreen" type="button">▶ Open working screen</button>';
- document.getElementById('showScreen').onclick=()=>openScreen(id);document.getElementById('openLiveScreen').onclick=()=>openLiveForScreen(id);info.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{focusOn(b.dataset.goto);select(b.dataset.goto)});}
+function select(id){selected=id;document.querySelectorAll('.node').forEach(n=>n.classList.toggle('selected',n.id==='node-'+id));drawLinks();let s=byId[id];const out=edges.filter(e=>e.source===id),incoming=edges.filter(e=>e.target===id);const info=document.getElementById('info');info.classList.add('visible');document.getElementById('infoBody').innerHTML='<div class="role">'+s.role+'</div><h2>'+s.label+'</h2><p>'+s.note+'</p><h3>Goes to</h3><ul>'+(out.length?out.map(e=>'<li><button data-goto="'+e.target+'">'+byId[e.target].label+'</button> · '+e.label+'</li>').join(''):'<li>None</li>')+'</ul><h3>Reached from</h3><ul>'+(incoming.length?incoming.map(e=>'<li><button data-goto="'+e.source+'">'+byId[e.source].label+'</button></li>').join(''):'<li>Entry point</li>')+'</ul><button class="action" id="showScreen">Open exact V6 screenshot</button>'+(id.startsWith('G')?'':'<button class="action launch" id="openLiveScreen" type="button">▶ Open working screen</button>');
+ document.getElementById('showScreen').onclick=()=>openScreen(id);document.getElementById('openLiveScreen')?.addEventListener('click',()=>openLiveForScreen(id));info.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{focusOn(b.dataset.goto);select(b.dataset.goto)});}
 function closeInfo(){document.getElementById('info').classList.remove('visible');selected=null;document.querySelectorAll('.node').forEach(n=>n.classList.remove('selected'));drawLinks()}
 function openScreen(id){let s=byId[id];document.getElementById('lightTitle').textContent=s.label+' · '+s.id;document.getElementById('lightImage').src=s.thumb;document.getElementById('lightbox').classList.add('open')}
 function closeScreen(){document.getElementById('lightbox').classList.remove('open')}
@@ -106,8 +105,8 @@ view.addEventListener('wheel',e=>{e.preventDefault();let rect=view.getBoundingCl
 document.getElementById('lightbox').addEventListener('click',e=>{if(e.target.id==='lightbox')closeScreen()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeScreen();closeInfo()}});
 
 // Cloud-compatible, single-origin routes. Each iframe stays mounted when switching roles.
-const LIVE_PATH={student:'/student',guard:'/guard',admin:'/admin'};
-const LIVE_LABEL={student:'Student portal',guard:'Security Guard portal',admin:'Administrator portal'};
+const LIVE_PATH={student:'/student',admin:'/admin'};
+const LIVE_LABEL={student:'Student portal',admin:'Administrator portal'};
 let currentLiveRole=null;
 function openLive(role){
   if(!LIVE_PATH[role])return;
@@ -122,7 +121,7 @@ function openLive(role){
   box.classList.add('open');
   document.querySelector('#livePrototype button[onclick="closeLive()"]')?.focus();
 }
-function openLiveForScreen(id){const s=byId[id];if(!s)return;openLive(id.startsWith('S')?'student':id.startsWith('G')?'guard':id.startsWith('A')?'admin':'guard');}
+function openLiveForScreen(id){const s=byId[id];if(!s||id.startsWith('G'))return;openLive(id.startsWith('S')?'student':'admin');}
 function closeLive(){document.getElementById('livePrototype').classList.remove('open');document.getElementById('board-run').focus()}
 
 renderScene();fit();

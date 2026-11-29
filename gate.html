@@ -1,0 +1,1528 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mapúa ParkPulse | Gate Kiosk (Simulated)</title>
+<style>
+:root{--red:#c8102e;--redDeep:#95132a;--black:#151515;--ink:#222;--muted:#62666b;--border:#dadde0;--bg:#f7f7f7;--surface:#fff;--shadow:0 2px 14px rgba(0,0,0,.025)}
+*{box-sizing:border-box}html{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+body{margin:0;min-width:280px}button,input,select{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.52}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #0a63bd;outline-offset:2px}
+h1,h2,h3{margin:0;letter-spacing:-.025em;color:var(--black)}h1{font-size:32px;line-height:1.2}h2{font-size:20px}h3{font-size:16px}
+p{line-height:1.55}a{color:inherit;text-decoration:none}strong,b{font-weight:700}
+.top{background:#fff;border-bottom:1px solid var(--border)}.top-inner{max-width:1360px;margin:auto;padding:14px 32px;display:flex;gap:20px;align-items:center;justify-content:space-between;min-height:72px}
+.brand{font-size:23px;letter-spacing:-.06em;white-space:nowrap;font-weight:800}.brand b{color:var(--red)}
+.site-nav{display:flex;gap:4px;flex-wrap:wrap}.site-nav a{padding:9px 12px;border-radius:6px;font-weight:650;color:#303030}.site-nav a:hover{background:#f4f4f4}.site-nav a[aria-current=page]{color:var(--red)}
+.page{max-width:1120px;margin:0 auto;padding:32px 24px 46px;flex:1}.eyebrow{font-size:12px;color:#555d62;font-weight:750;letter-spacing:.09em;text-transform:uppercase;margin:0 0 12px}
+.subtle,.support,.muted{color:var(--muted);line-height:1.5}.subtle{font-size:13px;margin:6px 0 10px}.support{font-size:13px;margin:12px 0 0}
+.simulation-banner{background:#fff;border:1px solid var(--border);border-left:4px solid var(--red);border-radius:6px;padding:12px 16px;margin:18px 0 22px;font-size:13px;box-shadow:var(--shadow)}
+.simulation-banner strong{color:var(--redDeep)}
+.auto-card{border-left:4px solid var(--red);margin:0 0 22px;background:#fff}
+.auto-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin-top:14px}
+.auto-item{min-width:0;border-top:1px solid var(--border);padding-top:9px}
+.auto-item span{display:block;font-size:11px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.auto-item strong{display:block;margin-top:3px;font-size:13px;overflow-wrap:anywhere}
+.auto-note{font-size:12px;color:var(--muted);margin:14px 0 0}
+.kiosk-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:22px;box-shadow:var(--shadow);min-width:0}
+.card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.card-header p{margin:4px 0 0}
+.badge{display:inline-flex;align-items:center;padding:4px 9px;border:1px solid var(--border);border-radius:999px;font-size:11px;font-weight:750;letter-spacing:.04em;color:var(--muted);white-space:nowrap}
+.badge.sim{color:var(--redDeep);border-color:#e6b9c2;background:#fff7f8}.badge.ok{color:#16603a;border-color:#b9dbc8;background:#f4fbf7}.badge.denied{color:var(--redDeep);border-color:#e6b9c2;background:#fff7f8}
+.field{margin-bottom:15px}.field label{display:block;font-size:12px;font-weight:750;color:#4a4f53;margin-bottom:6px}
+.field input,.field select{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--ink)}
+.segmented{display:flex;gap:4px;padding:4px;border:1px solid var(--border);border-radius:6px;background:#fff}
+.segmented button{flex:1;min-height:38px;border:0;border-radius:4px;background:#fff;font-weight:650;color:#303030}
+.segmented button[aria-pressed=true]{background:var(--black);color:#fff}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:42px;padding:0 16px;border:1px solid var(--black);border-radius:6px;background:var(--black);color:#fff;font-weight:700}
+.btn.outline{background:#fff;color:var(--black);border-color:var(--border)}.btn.red{background:var(--red);border-color:var(--red)}
+.result{margin-top:18px;border:1px solid var(--border);border-radius:6px;padding:14px;background:#fafafa;min-height:74px}
+.result.ok{border-color:#b9dbc8;background:#f4fbf7}.result.denied{border-color:#e6b9c2;background:#fff7f8}
+.result .reason{font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.result.ok .reason{color:#16603a}.result.denied .reason{color:var(--redDeep)}
+.result ul{margin:8px 0 0;padding-left:18px;color:#4a4f53;line-height:1.6}
+.barrier{display:flex;align-items:center;gap:14px;border:1px solid var(--border);border-radius:6px;padding:16px;background:#fafafa}
+.barrier-track{position:relative;width:64px;height:54px;border:1px solid var(--border);border-radius:4px;background:#fff;flex:0 0 auto;overflow:hidden}
+.barrier-arm{position:absolute;left:7px;right:7px;top:24px;height:7px;background:var(--black);border-radius:2px;transform-origin:left center;transition:transform .25s ease}
+.barrier[data-state=open] .barrier-arm{transform:rotate(-78deg)}.barrier[data-state=raising] .barrier-arm{transform:rotate(-42deg)}
+.barrier[data-state=lowering] .barrier-arm{transform:rotate(-42deg)}
+.barrier-state{font-size:18px;font-weight:800;color:var(--black);text-transform:capitalize}.barrier-note{font-size:12px;color:var(--muted);margin-top:3px}
+.stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.stat{border:1px solid var(--border);border-radius:6px;padding:12px;text-align:center}.stat strong{display:block;font-size:22px;color:var(--black)}.stat span{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.log{border-top:1px solid var(--border);margin-top:18px;padding-top:14px}.log h3{margin-bottom:8px}.log ol{margin:0;padding-left:20px;color:#4a4f53;line-height:1.7;font-size:13px}
+.demo-plates{margin-top:20px;border:1px solid var(--border);border-radius:8px;background:#fff;padding:20px;box-shadow:var(--shadow)}
+.demo-plates h2{font-size:18px;margin-bottom:5px}.plate-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.plate-chip{border:1px solid var(--border);border-radius:6px;background:#fff;padding:8px 10px;font-weight:700;font-size:12px}.plate-chip span{color:var(--muted);font-weight:500}
+.plate-chip.invalid{border-color:#e6b9c2;color:var(--redDeep)}
+.footer{max-width:none;width:100%;margin-top:28px;border-top:1px solid var(--border);background:#fff;padding:18px 24px;text-align:center;color:var(--muted);font-size:12px}
+@media(max-width:820px){.kiosk-grid{grid-template-columns:1fr}.top-inner{padding:14px 18px;flex-wrap:wrap}.page{padding:26px 18px 38px}.stat-row{grid-template-columns:1fr}.auto-grid{grid-template-columns:1fr}}
+</style><style id="automation-extras">
+/* Narrow automation-first additions. No browser camera feed or hardware claim. */
+.decision-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.decision-strip>div{border:1px solid var(--border);border-radius:6px;background:#fff;padding:10px 12px;min-width:0}
+.decision-strip span{display:block;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.decision-strip strong{display:block;margin-top:3px;font-size:14px;color:var(--black);overflow-wrap:anywhere}
+.worker-card{grid-column:1/-1;margin-top:18px}
+.worker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.worker-grid>div{border:1px solid var(--border);border-radius:6px;padding:11px 12px;background:#fafafa;min-width:0}
+.worker-grid span{display:block;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.worker-grid strong{display:block;margin-top:4px;overflow-wrap:anywhere}
+.worker-note{margin:12px 0 0;font-size:12px;color:var(--muted)}
+.fallback-note{margin:12px 0 0;padding:9px 11px;border-left:3px solid var(--red);background:#fff7f8;color:#6d2533;font-size:12px}
+.workflow{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.workflow li{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:6px;padding:9px 11px;background:#fff}
+.workflow li>b{display:inline-grid;place-items:center;width:21px;height:21px;flex:0 0 auto;border-radius:50%;background:#eceef0;color:#555;font-size:11px}
+.workflow li strong{display:block;font-size:13px}.workflow li small{display:block;color:var(--muted);font-size:11px;line-height:1.4}
+.workflow li[data-step-state=active]{border-color:#e6b9c2;background:#fff7f8}.workflow li[data-step-state=active]>b{background:var(--red);color:#fff}
+.workflow li[data-step-state=done]{border-color:#b9dbc8;background:#f4fbf7}.workflow li[data-step-state=done]>b{background:#16603a;color:#fff}
+.workflow li[data-step-state=blocked]{border-color:#e6b9c2;background:#fff7f8}.workflow li[data-step-state=blocked]>b{background:var(--redDeep);color:#fff}
+@media(max-width:820px){.decision-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.worker-grid,.auto-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.decision-strip{grid-template-columns:1fr}}
+/* V5-04: compact, decision-first kiosk layout. All overrides stay in this block. */
+.top-inner{min-height:56px;padding:8px 20px}.brand{font-size:19px}.site-nav a{padding:6px 9px;font-size:12px}
+.page{max-width:1360px;padding:14px 20px 28px}
+.gate-intro{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.gate-intro h1{font-size:18px}.gate-intro .eyebrow{margin:0 0 2px;font-size:10px}
+.simulation-banner{margin:0;max-width:560px;padding:5px 9px;font-size:10px;line-height:1.3}
+.card,.auto-card{padding:11px 13px;margin-bottom:8px;border-radius:7px}
+.compact-header{margin-bottom:7px;align-items:center}.compact-header h2{font-size:15px}
+.compact-header .eyebrow{margin:0 0 2px;font-size:10px}.compact-header .subtle{display:none}
+.badge{font-size:10px;padding:3px 8px}
+.primary-row{display:grid;grid-template-columns:minmax(150px,.7fr) minmax(0,1.5fr) minmax(190px,1fr);gap:12px;align-items:end}
+.micro,.evidence-row span,.observation-grid span{display:block;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.lane-control .segmented{margin-top:5px}.segmented button{min-height:32px;font-size:12px}
+.plate-hero{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 10px;min-width:0}
+.plate-hero .micro{grid-column:1/-1}
+.plate-hero>strong{font-size:clamp(30px,4.2vw,52px);line-height:1.05;letter-spacing:-.045em;color:var(--black);overflow-wrap:anywhere}
+.verdict{display:inline-flex;align-self:center;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:#fafafa;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.verdict.ok{color:#16603a;background:#f4fbf7;border-color:#b9dbc8}.verdict.denied{color:var(--redDeep);background:#fff7f8;border-color:#e6b9c2}
+.hero-reason{grid-column:2;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.bay-hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bay-hero strong{display:block;margin-top:3px;font-size:20px;color:var(--black);overflow-wrap:anywhere}
+.evidence-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:8px}
+.evidence-row>div{border-top:1px solid var(--border);padding-top:4px;min-width:0}
+.evidence-row strong{display:block;margin-top:2px;font-size:11px;overflow-wrap:anywhere}
+.auto-note{margin:4px 0 0;font-size:10px;line-height:1.3}
+.decision-strip{gap:6px;margin:0 0 7px}.decision-strip>div{padding:5px 8px}.decision-strip strong{font-size:12px}
+.barrier-row{display:grid;grid-template-columns:minmax(210px,.7fr) minmax(0,1.3fr);gap:10px;align-items:center}
+.barrier{padding:8px 10px}.barrier-track{width:52px;height:42px}.barrier-arm{top:19px;height:6px}.barrier-state{font-size:15px}
+.cross-controls .actions{margin-top:0}.btn{min-height:32px;padding:0 11px;font-size:12px}
+.cross-controls .support{margin:6px 0 0;font-size:11px}
+.stat-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0 5px}.stat{padding:7px}.stat strong{font-size:18px}.stat span{font-size:9.5px}
+.support{font-size:10.5px;margin:5px 0}
+.workflow{gap:4px;margin:7px 0 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.workflow li{padding:5px 7px;gap:7px}.workflow li>b{width:18px;height:18px;font-size:10px}
+.workflow li strong{font-size:11px}.workflow li small{font-size:10px;line-height:1.3}
+.fallback-note{margin:8px 0 0;padding:6px 8px;font-size:10.5px}
+.fallback-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.field{margin-bottom:0}.field label{font-size:10.5px;margin-bottom:4px}.field input,.field select{min-height:34px;padding:6px 8px;font-size:12px}
+.actions{margin-top:8px}.result{margin-top:8px;padding:9px;min-height:52px;font-size:12px}.result ul{margin-top:4px;line-height:1.35;font-size:11px}
+.secondary{border:1px solid var(--border);border-radius:6px;background:#fff;margin-top:9px;padding:7px 10px}
+.secondary>summary{cursor:pointer;font-weight:750;font-size:11.5px;color:var(--black)}.secondary>summary::marker{color:var(--red)}
+.observation-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:7px}
+.observation-grid strong{display:block;margin-top:2px;font-size:11px;overflow-wrap:anywhere}
+.log{margin-top:7px;padding-top:6px}.log h3{font-size:12px;margin-bottom:3px}.log ol{font-size:10.5px;line-height:1.4}
+.worker-card{display:block;margin-top:10px}.worker-card>summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.worker-grid{margin-top:8px;gap:8px}.worker-grid>div{padding:7px 9px}.worker-grid strong{font-size:11px}.worker-note{margin:7px 0 0;font-size:10.5px}
+.plate-list{margin-top:7px;gap:5px}.plate-chip{padding:5px 7px;font-size:11px}
+.footer{margin-top:14px;padding:10px 18px;font-size:10.5px}
+@media(max-width:1000px){.gate-intro{align-items:flex-start;flex-direction:column}.simulation-banner{max-width:none}.primary-row{grid-template-columns:1fr 1fr}.bay-hero{grid-column:1/-1}.evidence-row{grid-template-columns:repeat(3,minmax(0,1fr))}.workflow{grid-template-columns:1fr}}
+@media(max-width:820px){.decision-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.barrier-row{grid-template-columns:1fr}.fallback-grid{grid-template-columns:1fr}.stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}.evidence-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.top-inner{padding:8px 12px}.page{padding:12px 12px 24px}.site-nav{gap:0}.site-nav a{padding:5px 7px;font-size:11px}.primary-row{grid-template-columns:1fr}.plate-hero>strong{font-size:38px}.decision-strip{grid-template-columns:1fr 1fr}.observation-grid{grid-template-columns:1fr}.verdict{white-space:normal}.worker-card>summary{align-items:flex-start}}
+/* V7: larger local-webcam preview with accurate OCR ROI guide. The image is a
+   real MJPEG frame supplied by the managed worker only while it is running;
+   no key or token is stored here beyond the server-issued preview URL used by
+   the <img> itself. */
+.camera-strip{display:grid;grid-template-columns:minmax(220px,260px) minmax(0,1fr);gap:10px;margin-top:6px;padding-top:6px;border-top:1px solid var(--border);align-items:start}
+.camera-preview-frame{position:relative;width:100%;max-width:260px;aspect-ratio:4/3;border:1px solid var(--border);border-radius:6px;background:#f3f4f5;overflow:hidden;display:grid;place-items:center}
+.camera-preview-frame img{display:block;width:100%;height:100%;object-fit:contain;background:#111}
+.camera-preview-frame img[hidden]{display:none}
+.camera-preview-empty{padding:8px;font-size:10px;line-height:1.35;color:var(--muted);text-align:center;overflow-wrap:anywhere}
+.camera-preview-empty[hidden]{display:none}
+.camera-roi{position:absolute;border:2px solid rgba(200,16,46,.95);box-shadow:0 0 0 9999px rgba(0,0,0,.08);border-radius:4px;pointer-events:none}
+.camera-roi::after{content:"OCR AREA";position:absolute;left:6px;top:6px;padding:1px 5px;border-radius:3px;background:rgba(200,16,46,.92);color:#fff;font-size:9px;font-weight:800;letter-spacing:.04em}
+.camera-roi[hidden]{display:none}
+.camera-strip-body{min-width:0}
+.camera-control-row{display:flex;gap:6px;align-items:end;flex-wrap:wrap}
+.camera-field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.camera-field label{font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.camera-field select{max-width:160px;min-height:30px;padding:3px 6px;border:1px solid var(--border);border-radius:5px;background:#fff;color:var(--ink);font-size:11px}
+.camera-btn{min-height:30px;padding:0 10px;font-size:11px}
+.camera-lane-mirror{align-self:center;padding:4px 8px;border:1px solid var(--border);border-radius:999px;background:#fafafa;font-size:10px;font-weight:750;color:var(--black);white-space:nowrap}
+.camera-readout{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:6px}
+.camera-readout>div{min-width:0}
+.camera-readout span{display:block;font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.camera-readout strong{display:block;margin-top:2px;font-size:10.5px;overflow-wrap:anywhere}
+.camera-error{margin:6px 0 0;font-size:10.5px;color:var(--redDeep);overflow-wrap:anywhere}
+.camera-error:empty{display:none}
+.camera-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1000px){.camera-strip{grid-template-columns:280px minmax(0,1fr)}.camera-readout{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:820px){.camera-strip{grid-template-columns:1fr}.camera-preview-frame{max-width:360px}.camera-readout{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:520px){.camera-preview-frame{max-width:100%}.camera-field select{max-width:100%}.camera-readout{grid-template-columns:repeat(2,minmax(0,1fr))}.camera-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head>
+<body>
+<header class="top"><div class="top-inner"><div class="brand">Mapúa <b>ParkPulse</b></div><nav class="site-nav" aria-label="Main navigation"><a href="/">Home</a><a href="/flowboard">Flow Board</a><a href="/student">Student</a><a href="/admin">Admin</a><a href="/gate" aria-current="page">Gate kiosk</a></nav></div></header>
+<main class="page">
+  <div class="gate-intro">
+    <div><p class="eyebrow">02 / Camera-first gate workflow · Simulated barrier</p><h1>Live plate evidence → simulated crossing.</h1></div>
+    <div class="simulation-banner" role="note"><strong>Simulation only.</strong> Plate evidence is live OCR or fallback; barrier and crossing are simulated. The optional preview shows real local worker frames; no gate hardware, detector or slot sensor is claimed.</div>
+  </div>
+
+  <section class="card auto-card" id="automationPanel" aria-labelledby="autoTitle">
+    <div class="card-header compact-header"><div><p class="eyebrow">Camera-automated workflow</p><h2 id="autoTitle">Current actionable authorization</h2></div><span class="badge sim" id="autoModeBadge">Automation ready</span></div>
+    <div class="primary-row">
+      <div class="lane-control"><span class="micro">Active lane</span><div class="segmented" id="laneSwitch"><button type="button" data-lane="entrance" aria-pressed="true">Entrance</button><button type="button" data-lane="exit" aria-pressed="false">Exit</button></div></div>
+      <div class="plate-hero"><span class="micro">Actionable plate</span><strong id="autoPlate">—</strong><span class="verdict" id="autoDecision">No decision yet</span><span class="hero-reason" id="autoReason">Awaiting recognition evidence</span></div>
+      <div class="bay-hero"><div><span class="micro">Assigned bay</span><strong id="autoBay">—</strong></div><div><span class="micro">Zone</span><strong id="autoZone">—</strong></div></div>
+    </div>
+    <div class="evidence-row" aria-label="Recognition evidence and simulation status">
+      <div><span>Camera / source</span><strong id="autoCamera">Awaiting camera read</strong></div>
+      <div><span>Detection evidence</span><strong id="autoDetection">Awaiting live plate read</strong></div>
+      <div><span>Workflow phase</span><strong id="autoPhase">Awaiting plate read</strong></div>
+      <div><span>Barrier</span><strong id="autoBarrier">Closed</strong></div>
+      <div><span>Vision worker</span><strong id="autoWorker">No live OCR decision received by this kiosk</strong></div>
+    </div>
+    <p class="auto-note" id="autoWorkerNote">Worker status is inferred only from live OCR decisions on the server; this kiosk does not poll worker internals. The optional local preview shows real worker frames while running; barrier and crossing remain simulated.</p>
+    <div class="camera-strip" id="cameraStrip" aria-label="Local webcam camera strip (supplementary readout)">
+      <div class="camera-preview-frame" id="cameraPreviewFrame">
+        <img id="cameraPreview" alt="Real local worker webcam preview" hidden>
+        <div class="camera-roi" id="cameraRoi" hidden aria-hidden="true"></div>
+        <span class="camera-preview-empty" id="cameraPreviewEmpty">No local preview while the camera is stopped.</span>
+      </div>
+      <div class="camera-strip-body">
+        <div class="camera-control-row">
+          <div class="camera-field"><label for="cameraDevice">Webcam</label><select id="cameraDevice"><option value="webcam:0" data-index="0">Default webcam (index 0)</option></select></div>
+          <div class="camera-field"><label for="cameraLaneSelect">Camera lane</label><select id="cameraLaneSelect"><option value="entrance">Entrance</option><option value="exit">Exit</option></select></div>
+          <button type="button" class="btn red camera-btn" id="cameraStartBtn">Start local webcam</button>
+          <button type="button" class="btn outline camera-btn" id="cameraStopBtn" disabled>Stop webcam</button>
+          <span class="camera-lane-mirror" id="cameraLane">Entrance</span>
+        </div>
+        <div class="camera-readout" aria-label="Supplementary local camera readout">
+          <div><span>Stream</span><strong id="cameraStreamState">Offline</strong></div>
+          <div><span>Phase</span><strong id="cameraPhase">Camera stopped</strong></div>
+          <div><span>Plate</span><strong id="cameraPlate">—</strong></div>
+          <div><span>Confidence</span><strong id="cameraConfidence">—</strong></div>
+          <div><span>Result</span><strong id="cameraResult">—</strong></div>
+          <div><span>Bay</span><strong id="cameraBay">—</strong></div>
+          <div><span>Zone</span><strong id="cameraZone">—</strong></div>
+        </div>
+        <p class="camera-error" id="cameraError" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <div class="decision-strip" aria-label="Current authoritative decision and assigned bay">
+    <div><span>Active lane</span><strong id="laneLabel">Entrance</strong></div>
+    <div><span>Current plate</span><strong id="latestPlate">—</strong></div>
+    <div><span>Current decision</span><strong id="latestDecision">Awaiting evidence</strong></div>
+    <div><span>Current reason</span><strong id="latestReason">—</strong></div>
+    <div><span>Assigned bay</span><strong id="assignmentBay">—</strong></div>
+    <div><span>Zone</span><strong id="assignmentZone">—</strong></div>
+  </div>
+
+  <section class="card decision-card" aria-labelledby="barrierTitle">
+    <div class="card-header compact-header"><div><h2 id="barrierTitle">Simulated barrier &amp; workflow</h2></div><span class="badge sim">Simulated barrier</span></div>
+    <div class="barrier-row">
+      <div class="barrier" id="barrier" data-state="closed"><div class="barrier-track"><div class="barrier-arm"></div></div><div><div class="barrier-state" id="barrierState">Closed</div><div class="barrier-note" id="barrierNote">No active gate command</div></div></div>
+      <div class="cross-controls"><div class="actions"><button type="button" class="btn outline" id="ackBtn" disabled>Acknowledge barrier</button><button type="button" class="btn" id="crossBtn" disabled>Simulate crossing</button></div><p class="support" id="crossStatus">Awaiting an authoritative lane decision.</p></div>
+    </div>
+    <div class="stat-row"><div class="stat"><strong id="availableCount">—</strong><span>Assignable</span></div><div class="stat"><strong id="occupiedCount">—</strong><span>Confirmed occupied</span></div><div class="stat"><strong id="reservedCount">—</strong><span>Reserved</span></div><div class="stat"><strong id="insideCount">—</strong><span>Vehicles inside</span></div></div>
+    <p class="support" id="summaryTime">Counts load from the authoritative public summary.</p>
+    <ol class="workflow" id="workflow" aria-label="Gate workflow progression">
+      <li id="stepPlate" data-step-state="pending"><b>1</b><div><strong>Plate evidence</strong><small id="stepPlateNote">Awaiting worker or fallback read</small></div></li>
+      <li id="stepDecision" data-step-state="pending"><b>2</b><div><strong>Server authorization</strong><small id="stepDecisionNote">Awaiting decision</small></div></li>
+      <li id="stepBarrier" data-step-state="pending"><b>3</b><div><strong>Simulated barrier</strong><small id="stepBarrierNote">No active command</small></div></li>
+      <li id="stepCrossing" data-step-state="pending"><b>4</b><div><strong>Simulated crossing</strong><small id="stepCrossingNote">Awaiting authorization</small></div></li>
+      <li id="stepRecord" data-step-state="pending"><b>5</b><div><strong>Parking / release record</strong><small id="stepRecordNote">No claim recorded by this page</small></div></li>
+    </ol>
+    <p class="fallback-note" id="fallbackNote">Fallback controls require manual confirmation. A live worker authorization completes these steps automatically.</p>
+    <details class="secondary" id="historyDetails">
+      <summary>Latest unrelated observation &amp; decision history</summary>
+      <div class="observation-grid">
+        <div><span>Observation plate</span><strong id="latestObservationPlate">—</strong></div>
+        <div><span>Observation decision</span><strong id="latestObservationDecision">—</strong></div>
+        <div><span>Observation reason</span><strong id="latestObservationReason">No unrelated decision recorded</strong></div>
+      </div>
+      <div class="log"><h3>Server decision history</h3><ol id="commandLog"><li>No decisions yet</li></ol></div>
+    </details>
+  </section>
+
+  <section class="card fallback-card" aria-labelledby="readTitle">
+    <div class="card-header compact-header"><div><h2 id="readTitle">Fallback plate entry</h2></div><span class="badge sim" id="modeBadge">Fallback · Manual</span></div>
+    <div class="fallback-grid">
+      <div class="field"><label for="modeSelect">Fallback source</label><select id="modeSelect"><option value="manual">Fallback · Manual plate entry</option><option value="synthetic">Fallback · Synthetic plate read</option></select></div>
+      <div class="field"><label for="plateInput">License plate</label><input id="plateInput" list="plateOptions" autocomplete="off" placeholder="e.g. ABC1234" maxlength="12"><datalist id="plateOptions"></datalist></div>
+      <div class="field"><label for="stickerInput">Sticker ID (optional)</label><input id="stickerInput" autocomplete="off" placeholder="Blank for plate-only demo"></div>
+    </div>
+    <div class="actions"><button type="button" class="btn red" id="authorizeBtn">Authorize fallback plate</button><button type="button" class="btn outline" id="resetBtn">Clear fallback</button></div>
+    <div class="result" id="result" aria-live="polite"><div class="reason">Awaiting plate evidence</div><p class="subtle">Live worker reads appear here automatically. Fallback plate entry is available only when the worker is not supplying a decision.</p></div>
+    <details class="secondary" id="demoDetails" open><summary>Fallback demo plates</summary><div class="plate-list" id="demoPlateList"><span class="muted">Loading demo plates…</span></div></details>
+  </section>
+
+  <details class="secondary card worker-card" id="workerDetails">
+    <summary><span>Vision worker provenance</span><span class="badge" id="workerBadge">Inferred</span></summary>
+    <div class="worker-grid">
+      <div><span>Worker status</span><strong id="workerStatus">No live plate decision recorded</strong></div>
+      <div><span>Detection source</span><strong id="workerSource">Fallback input only</strong></div>
+      <div><span>Latest observation</span><strong id="workerLast">—</strong></div>
+      <div><span>Barrier evidence</span><strong id="workerBarrier">No active command</strong></div>
+    </div>
+    <p class="worker-note" id="workerNote">Status is inferred from the lane's server decision history, not from a browser camera or a physical device claim. The optional OpenCV preview, when enabled, runs locally in the worker.</p>
+  </details>
+
+  <details class="secondary card worker-card" id="cameraDetails">
+    <summary><span>Local camera diagnostics</span><span class="badge" id="cameraBadge">Worker-reported</span></summary>
+    <div class="worker-grid camera-grid">
+      <div><span>Worker state</span><strong id="cameraWorkerState">stopped</strong></div>
+      <div><span>Device</span><strong id="cameraDeviceLabel">—</strong></div>
+      <div><span>Stream URL</span><strong id="cameraStreamUrl">—</strong></div>
+      <div><span>Last frame</span><strong id="cameraLastFrame">—</strong></div>
+      <div><span>Frames captured</span><strong id="cameraFrames">—</strong></div>
+      <div><span>Capture FPS</span><strong id="cameraCaptureFps">—</strong></div>
+      <div><span>OCR latency</span><strong id="cameraOcrLatency">—</strong></div>
+      <div><span>OCR runs</span><strong id="cameraOcrRuns">—</strong></div>
+      <div><span>Last command</span><strong id="cameraCommand">—</strong></div>
+      <div><span>Worker error</span><strong id="cameraErrorDetail">—</strong></div>
+      <div><span>Worker log</span><strong id="cameraLog">—</strong></div>
+    </div>
+    <p class="worker-note" id="cameraDiagnostics">Local worker telemetry appears here while the camera is running; no measurements are synthesized by this kiosk.</p>
+  </details>
+</main>
+<footer class="footer">Mapúa ParkPulse · Camera-automated prototype · Guard screens on the Flow Board are historical artwork.</footer>
+<script>
+const el = id => document.getElementById(id);
+const state = {
+  lane: 'entrance', mode: 'manual', authorization: null, server: null,
+  countdown: null, countdownToken: 0, completed: false, syncKey: 'none',
+  // autoAcked/autoCrossed contain confirmed operations only. In-flight and
+  // retrying operations live in separate maps so a temporary failure cannot
+  // be mistaken for completion by later polling.
+  autoAcked: new Set(), autoCrossed: new Set(), autoStopped: new Set(),
+  autoInFlight: new Set(), autoAttempts: new Map(),
+  autoRequestIds: new Map(), autoRetryTimers: new Map(), autoAuthId: null,
+  refreshSeq: 0, lastCompletedRefresh: 0, lastCrossingOutcome: null
+};
+const AUTO_MAX_ATTEMPTS = 4;
+
+// V6: the kiosk polls camera status only. All preview bytes, measurements and
+// errors come from the managed local worker; the browser never holds a camera
+// key and never claims a simulated frame is a real recognition.
+const CAMERA_POLL_RUNNING_MS = 700;
+const CAMERA_POLL_IDLE_MS = 1500;
+const CAMERA_STALE_MS = 5000;
+const CAMERA_RECONNECT_BASE_MS = 1000;
+const CAMERA_RECONNECT_MAX_MS = 8000;
+const camera = {
+  running: false, timer: null, polling: false, commandBusy: false,
+  status: null, devices: [], streamUrl: null, blockedUrl: null,
+  imgError: false, failedUrl: null, requestedMode: null, commandChain: Promise.resolve(),
+  previewConnected: false, previewLoading: false, reconnectTimer: null,
+  reconnectAttempt: 0, nextReconnectAt: 0, reconnectReason: ''
+};
+
+function node(tag, className, text) {
+  const item = document.createElement(tag);
+  if (className) item.className = className;
+  if (text !== undefined && text !== null) item.textContent = String(text);
+  return item;
+}
+
+function newRequestId() {
+  return (globalThis.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : Date.now() + '-' + Math.random().toString(16).slice(2);
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
+  let body = {};
+  try { body = await response.json(); } catch (_) {}
+  if (!response.ok) {
+    const error = new Error(body.error || body.detail || ('Request failed (' + response.status + ')'));
+    error.status = response.status;
+    error.body = body;
+    throw error;
+  }
+  return body;
+}
+
+// Mutation endpoints must succeed at both the HTTP and application layers.
+async function apiDecision(path, options = {}) {
+  const body = await api(path, options);
+  if (!body || body.ok !== true) {
+    const error = new Error(
+      (body && (body.error || body.reason || body.detail)) || 'Request rejected'
+    );
+    error.status = 200;
+    error.application = true;
+    error.body = body || {};
+    throw error;
+  }
+  return body;
+}
+
+function stopCountdown() {
+  if (state.countdown !== null) {
+    clearInterval(state.countdown);
+    state.countdown = null;
+  }
+  state.countdownToken += 1;
+}
+
+function setStatus(text) { el('crossStatus').textContent = text; }
+
+function stamp(t) {
+  return Number.isFinite(+t) ? new Intl.DateTimeFormat('en-PH', {
+    timeZone: 'Asia/Manila', month: 'short', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: true
+  }).format(+t) : '—';
+}
+
+function setText(id, value) { const node = el(id); if (node) node.textContent = value === undefined || value === null || value === '' ? '—' : String(value); }
+
+// Error text must be able to be truly empty; setText's "—" empty state would
+// otherwise look like an unresolved camera error.
+function setCameraError(value) { const node = el('cameraError'); if (node) node.textContent = value === undefined || value === null ? '' : String(value); }
+
+function setStep(id, stepState, note) {
+  const item = el(id); if (!item) return;
+  item.dataset.stepState = stepState;
+  const label = item.querySelector('small'); if (label) label.textContent = note;
+}
+
+function cameraInstant(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const numeric = Number(value);
+  if (Number.isFinite(numeric) && numeric > 0) return numeric < 1e12 ? numeric * 1000 : numeric;
+  const parsed = Date.parse(String(value));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function cameraStamp(value) {
+  const instant = cameraInstant(value);
+  return instant === null ? (value === undefined || value === null || value === '' ? '—' : String(value)) : stamp(instant);
+}
+
+function cameraCount(value) {
+  if (value === undefined || value === null || value === '') return '—';
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return String(value);
+  return Number.isInteger(numeric) ? String(numeric) : numeric.toFixed(1);
+}
+
+function cameraConfidence(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return value === undefined || value === null || value === '' ? '—' : String(value);
+  return Math.round(numeric > 1 ? numeric : numeric * 100) + '%';
+}
+
+function cameraPhaseLabel(status) {
+  const raw = String((status && (status.state || status.phase)) || 'stopped').toLowerCase();
+  const labels = {
+    stopped: 'Camera stopped',
+    starting: 'Opening camera',
+    stopping: 'Camera stopped',
+    running: 'Scanning plate',
+    error: 'Recognition error',
+    opening_camera: 'Opening camera',
+    loading_models: 'Loading recognition models',
+    ready: 'Ready — show license plate',
+    scanning: 'Scanning plate',
+    processing: 'Processing recognition',
+    plate_recognized: 'Plate recognized',
+    access_granted: 'Access granted',
+    access_denied: 'Access denied',
+    camera_unavailable: 'Camera unavailable',
+    recognition_error: 'Recognition error',
+    server_communication_error: 'Server communication error'
+  };
+  if (labels[raw]) return labels[raw];
+  return raw && raw !== 'idle' ? raw.replace(/_/g, ' ') : 'Camera stopped';
+}
+
+function cameraPreviewUrl(raw) {
+  if (typeof raw !== 'string' || !raw) return null;
+  try {
+    const url = new URL(raw, location.href);
+    if ((url.protocol === 'http:' || url.protocol === 'https:') && url.host === location.host) return url.href;
+  } catch (_) {}
+  return null;
+}
+
+function cameraDisplayUrl(raw) {
+  const url = cameraPreviewUrl(raw);
+  if (!url) return '—';
+  const parsed = new URL(url);
+  const parts = [];
+  parsed.searchParams.forEach((value, key) => {
+    const shown = key === 'token' || value === '[redacted]' ? '[redacted]' : encodeURIComponent(value);
+    parts.push(encodeURIComponent(key) + '=' + shown);
+  });
+  return parsed.pathname + (parts.length ? '?' + parts.join('&') : '');
+}
+
+function clearCameraReconnect() {
+  if (camera.reconnectTimer) clearTimeout(camera.reconnectTimer);
+  camera.reconnectTimer = null;
+  camera.reconnectAttempt = 0;
+  camera.nextReconnectAt = 0;
+  camera.reconnectReason = '';
+}
+
+function clearCameraPreview(message) {
+  const img = el('cameraPreview');
+  if (img && img.hasAttribute('src')) img.removeAttribute('src');
+  if (img) img.hidden = true;
+  const empty = el('cameraPreviewEmpty');
+  if (empty) {
+    empty.textContent = message || 'No local preview';
+    empty.hidden = false;
+  }
+  camera.streamUrl = null;
+  camera.previewConnected = false;
+  camera.previewLoading = false;
+}
+
+function clearCameraEvidence() {
+  ['cameraPlate', 'cameraConfidence', 'cameraResult', 'cameraBay', 'cameraZone'].forEach(id => setText(id, '—'));
+  // Drop any previous worker's frames as well: a lane change must never show
+  // the old camera's stream while the new one is starting.
+  clearCameraReconnect();
+  camera.imgError = false;
+  camera.failedUrl = null;
+  camera.blockedUrl = null;
+  clearCameraPreview('Starting local camera…');
+}
+
+function cameraBackoffMs(attempt) {
+  return Math.min(CAMERA_RECONNECT_MAX_MS, CAMERA_RECONNECT_BASE_MS * Math.pow(2, Math.max(0, attempt)));
+}
+
+function scheduleCameraReconnect(reason) {
+  if (!camera.running) return;
+  camera.reconnectReason = reason || camera.reconnectReason || 'Preview unavailable';
+  if (camera.reconnectTimer) return;
+  const delay = cameraBackoffMs(camera.reconnectAttempt);
+  camera.reconnectAttempt = Math.min(camera.reconnectAttempt + 1, 8);
+  camera.nextReconnectAt = Date.now() + delay;
+  camera.reconnectTimer = setTimeout(() => {
+    camera.reconnectTimer = null;
+    camera.nextReconnectAt = 0;
+    if (!camera.running) return;
+    camera.imgError = false;
+    camera.failedUrl = null;
+    camera.blockedUrl = null;
+    camera.previewConnected = false;
+    camera.previewLoading = false;
+    camera.streamUrl = null;
+    const img = el('cameraPreview');
+    if (img) img.removeAttribute('src');
+    renderCamera(camera.status);
+    scheduleCameraPoll();
+  }, delay);
+}
+
+function renderCameraRoi(status) {
+  const roi = el('cameraRoi');
+  const frame = el('cameraPreviewFrame');
+  if (!roi || !frame) return;
+  const rect = status && Array.isArray(status.paperRoi) && status.paperRoi.length === 4 ? status.paperRoi : null;
+  if (!rect) {
+    roi.hidden = true;
+    return;
+  }
+  const [x1, y1, x2, y2] = rect.map(Number);
+  if (![x1, y1, x2, y2].every(Number.isFinite) || x2 <= x1 || y2 <= y1) {
+    roi.hidden = true;
+    return;
+  }
+  roi.hidden = false;
+  roi.style.left = (x1 * 100) + '%';
+  roi.style.top = (y1 * 100) + '%';
+  roi.style.width = ((x2 - x1) * 100) + '%';
+  roi.style.height = ((y2 - y1) * 100) + '%';
+}
+
+function renderCamera(status) {
+  const img = el('cameraPreview');
+  const empty = el('cameraPreviewEmpty');
+  if (!img || !empty) return;
+  const running = !!(status && status.running);
+  camera.status = status || null;
+  camera.running = running;
+  el('cameraStartBtn').disabled = running || camera.commandBusy;
+  el('cameraStopBtn').disabled = !running || camera.commandBusy;
+  setText('cameraLane', status && status.lane
+    ? (status.lane === 'exit' ? 'Exit' : 'Entrance') : (state.lane === 'exit' ? 'Exit' : 'Entrance'));
+  setText('cameraPhase', status ? cameraPhaseLabel(status) : 'Camera stopped');
+
+  setText('cameraWorkerState', status && status.state ? status.state : 'stopped');
+  setText('cameraDeviceLabel', status && status.deviceId ? status.deviceId : '—');
+  setText('cameraStreamUrl', status ? cameraDisplayUrl(status.streamUrl) : '—');
+  setText('cameraLastFrame', status ? cameraStamp(status.lastFrameAt) : '—');
+  setText('cameraFrames', status ? cameraCount(status.framesCaptured) : '—');
+  setText('cameraCaptureFps', status ? cameraCount(status.captureFps) : '—');
+  setText('cameraOcrLatency', status && status.ocrLatencyMs !== undefined && status.ocrLatencyMs !== null && status.ocrLatencyMs !== ''
+    ? cameraCount(status.ocrLatencyMs) + ' ms' : '—');
+  setText('cameraOcrRuns', status ? cameraCount(status.ocrRuns) : '—');
+  setText('cameraCommand', status && (status.decision || status.reason)
+    ? [status.decision, status.reason].filter(Boolean).join(' · ') : '—');
+  setText('cameraLog', status && status.detail ? status.detail : '—');
+  setText('cameraErrorDetail', status && status.error ? status.error : '—');
+  renderCameraRoi(status);
+  const diagnostics = el('cameraDiagnostics');
+  if (diagnostics) {
+    diagnostics.textContent = status
+      ? 'Local worker telemetry from /api/gate/camera/status · mode ' + (status.mode || '—')
+        + ' · source ' + (status.source || '—') + ' · worker PID ' + (status.pid || '—')
+        + ' · started ' + cameraStamp(status.startedAt) + ' · updated ' + cameraStamp(status.updatedAt)
+        + '. Capture FPS, OCR latency, frame and OCR counts are measured by the worker.'
+      : 'Local worker telemetry appears here while the camera is running; no measurements are synthesized by this kiosk.';
+  }
+
+  const error = status && status.error ? String(status.error) : '';
+  const url = running ? cameraPreviewUrl(status.streamUrl) : null;
+  const lastFrame = running ? cameraInstant(status.lastFrameAt) : null;
+  const stale = lastFrame !== null && Date.now() - lastFrame > CAMERA_STALE_MS;
+  if (url && camera.failedUrl && url !== camera.failedUrl) {
+    // A fresh worker session/token or changed URL should be retriable.
+    camera.failedUrl = null;
+    camera.imgError = false;
+    camera.blockedUrl = null;
+  }
+  if (url && camera.blockedUrl && url !== camera.blockedUrl) camera.blockedUrl = null;
+
+  if (!running) {
+    clearCameraReconnect();
+    camera.imgError = false;
+    camera.failedUrl = null;
+    camera.blockedUrl = null;
+    setText('cameraStreamState', 'Offline');
+    clearCameraPreview('No local preview while the camera is stopped.');
+    setCameraError(error);
+  } else {
+    const previewFailure = camera.imgError || (url && camera.failedUrl === url) || (url && camera.blockedUrl === url);
+    const hasLivePreview = !!(url && camera.previewConnected && camera.streamUrl === url && !stale && !error && !previewFailure);
+    const disconnected = !!(error || stale || previewFailure || !url);
+
+    if (hasLivePreview) {
+      clearCameraReconnect();
+      camera.imgError = false;
+      camera.failedUrl = null;
+      camera.blockedUrl = null;
+      img.hidden = false;
+      empty.hidden = true;
+      setText('cameraStreamState', 'Connected');
+      setCameraError('');
+    } else {
+      const reason = error || (stale ? 'No fresh frame from the local worker.'
+        : previewFailure ? (camera.reconnectReason || 'Preview stream ended; no live frames available.')
+        : 'Connecting to local preview…');
+      setText('cameraStreamState', disconnected ? 'Disconnected' : 'Connecting…');
+      clearCameraPreview(disconnected ? 'Preview disconnected — reconnecting…' : 'Connecting to local preview…');
+      if (disconnected) {
+        if (url) camera.blockedUrl = url;
+        setCameraError(reason);
+        if (url && !error) scheduleCameraReconnect(reason);
+      } else {
+        setCameraError('');
+      }
+      // A valid URL is attached only after we have a fresh URL to attempt;
+      // connected state is set by the image load event, never by status alone.
+      if (url && !camera.reconnectTimer && !camera.previewLoading && camera.streamUrl !== url && !previewFailure) {
+        camera.previewLoading = true;
+        camera.streamUrl = url;
+        img.src = url;
+      }
+    }
+  }
+
+  const modeMatches = !camera.requestedMode || !running || !status.mode || status.mode === camera.requestedMode;
+  const showEvidence = running && camera.previewConnected && !error && !stale && modeMatches;
+  setText('cameraPlate', showEvidence && status.recognizedPlate ? status.recognizedPlate : '—');
+  setText('cameraConfidence', showEvidence && status.confidence !== undefined && status.confidence !== null && status.confidence !== ''
+    ? cameraConfidence(status.confidence) : '—');
+  setText('cameraResult', showEvidence && (status.decision || status.reason)
+    ? [status.decision, status.reason].filter(Boolean).join(' · ') : '—');
+  setText('cameraBay', showEvidence && status.bay ? status.bay : '—');
+  setText('cameraZone', showEvidence && status.zone ? status.zone : '—');
+}
+
+function scheduleCameraPoll() {
+  if (camera.timer) clearTimeout(camera.timer);
+  camera.timer = setTimeout(pollCameraStatus, camera.running ? CAMERA_POLL_RUNNING_MS : CAMERA_POLL_IDLE_MS);
+}
+
+async function pollCameraStatus() {
+  if (camera.polling) return;
+  camera.polling = true;
+  try {
+    const status = await api('/api/gate/camera/status');
+    renderCamera(status && status.ok !== false ? status : null);
+  } catch (error) {
+    renderCamera({
+      ok: false, running: camera.running,
+      state: 'server_communication_error', phase: 'server_communication_error',
+      error: error.message, detail: error.message,
+      streamUrl: camera.status && camera.status.streamUrl,
+      lastFrameAt: camera.status && camera.status.lastFrameAt,
+      mode: camera.status && camera.status.mode,
+      lane: camera.status && camera.status.lane
+    });
+  } finally {
+    camera.polling = false;
+    scheduleCameraPoll();
+  }
+}
+
+function queueCameraCommand(task) {
+  camera.commandBusy = true;
+  if (camera.status) renderCamera(camera.status);
+  camera.commandChain = camera.commandChain.then(task, task).catch(error => {
+    setCameraError(error && error.message ? error.message : 'Camera command failed');
+  }).finally(() => {
+    camera.commandBusy = false;
+    if (camera.status) renderCamera(camera.status);
+  });
+  return camera.commandChain;
+}
+
+async function cameraCommand(path, body) {
+  const result = await api(path, { method: 'POST', body: JSON.stringify(body) });
+  if (result && result.ok === false) {
+    throw new Error(result.error || result.reason || result.detail || 'Camera command rejected');
+  }
+  return result;
+}
+
+async function startCamera(mode) {
+  const select = el('cameraDevice');
+  const option = select && select.selectedOptions[0];
+  const source = option ? option.value : 'webcam:0';
+  const deviceIndex = option && option.dataset.index !== undefined
+    ? Number(option.dataset.index)
+    : Number((String(source).match(/(\d+)$/) || [])[1] || 0);
+  // The only POST body the browser sends for camera control: no key, hash or
+  // admin token is available to this kiosk or needed by the local server.
+  const body = { mode, source, deviceIndex };
+  camera.requestedMode = mode;
+  clearCameraEvidence();
+  try {
+    await cameraCommand('/api/gate/camera/start', body);
+    clearCameraReconnect();
+    camera.blockedUrl = null;
+    camera.imgError = false;
+    camera.failedUrl = null;
+    camera.previewConnected = false;
+    camera.previewLoading = false;
+    setCameraError('');
+    setText('cameraStreamState', 'Connecting…');
+  } catch (error) {
+    setCameraError(error.message || 'Camera start failed');
+    setText('cameraStreamState', 'Disconnected');
+  }
+  await pollCameraStatus();
+}
+
+async function stopCamera() {
+  try {
+    await cameraCommand('/api/gate/camera/stop', {});
+  } catch (error) {
+    setCameraError(error.message || 'Camera stop failed');
+  }
+  camera.requestedMode = null;
+  clearCameraReconnect();
+  camera.blockedUrl = null;
+  camera.imgError = false;
+  camera.failedUrl = null;
+  camera.previewConnected = false;
+  camera.previewLoading = false;
+  camera.status = { ok: true, running: false, state: 'stopped', phase: 'idle', lane: state.lane, error: null };
+  camera.running = false;
+  renderCamera(camera.status);
+  scheduleCameraPoll();
+}
+
+async function loadCameraDevices() {
+  try {
+    const doc = await api('/api/gate/camera/devices');
+    const devices = Array.isArray(doc.devices) ? doc.devices : [];
+    camera.devices = devices;
+    const select = el('cameraDevice');
+    if (select && devices.length) {
+      const selected = select.value;
+      select.replaceChildren(...devices.map(device => {
+        const option = node('option', '', device.label || device.id || 'Webcam');
+        option.value = device.id || 'webcam:' + device.index;
+        option.dataset.index = String(device.index || 0);
+        return option;
+      }));
+      if ([...select.options].some(option => option.value === selected)) select.value = selected;
+    }
+  } catch (error) {
+    setCameraError('Camera device list unavailable: ' + error.message);
+  }
+}
+
+function latestDecision(gate) { return gate.lastPlateDecision || gate.authorization || null; }
+
+// An actionable approval is the only record that may drive the current plate,
+// bay, barrier and workflow. A later denial is just a new observation: it must
+// not replace an approval that is still pending or acknowledged.
+function isActionableAuthorization(record) {
+  return !!record && record.decision === 'approved'
+    && (record.status === 'pending' || record.status === 'acknowledged');
+}
+
+function gateRecords(gate) {
+  const latest = latestDecision(gate);
+  const explicit = gate.actionableAuthorization || null;
+  const auth = isActionableAuthorization(explicit) ? explicit
+    : isActionableAuthorization(gate.authorization) ? gate.authorization : null;
+  const current = auth || latest;
+  const observation = latest && current && latest.id !== current.id ? latest : null;
+  const completed = !auth && !!latest && latest.decision === 'approved'
+    && (latest.status === 'crossed' || latest.status === 'expired');
+  return { latest, auth, current, observation, completed };
+}
+
+function recordDecision(record, fallback = 'Awaiting evidence') {
+  return record && (record.decision || record.status)
+    ? String(record.decision || record.status).toUpperCase() : fallback;
+}
+
+function recordReason(record, fallback = '—') {
+  if (!record) return fallback;
+  const reason = record.reason || record.detail || record.decision || record.status;
+  const detail = record.detail && record.detail !== reason ? ' · ' + record.detail : '';
+  return reason ? String(reason) + detail : fallback;
+}
+
+function visitMatchesRecord(visit, record) {
+  if (!visit || !record) return false;
+  if (record.visitId && visit.id) return record.visitId === visit.id;
+  return !!record.plate && !!visit.plate && record.plate === visit.plate;
+}
+
+function currentBay(visit, record) {
+  return record && visitMatchesRecord(visit, record) && visit.bay ? visit.bay
+    : record && record.bay ? record.bay : '—';
+}
+
+function currentZone(visit, record) {
+  return record && visitMatchesRecord(visit, record) && visit.zone ? visit.zone
+    : record && record.zone ? record.zone : '—';
+}
+
+function renderAutomationInfo(gate) {
+  const { auth, current, observation, completed } = gateRecords(gate);
+  const visit = gate.visit || null;
+  const evidence = current && current.sourceMode === 'live' ? current : null;
+  const unrelatedLive = !evidence && observation && observation.sourceMode === 'live' ? observation : null;
+  const source = evidence ? String(evidence.source || evidence.deviceId || 'live camera')
+    : current ? String(current.source || current.sourceMode || 'fallback input') : 'Awaiting camera read';
+  const detection = evidence ? String(evidence.evidenceType || evidence.source || 'live OCR')
+    : current ? String(current.sourceMode || 'fallback input') : 'Awaiting live plate read';
+  const approved = !!current && current.decision === 'approved';
+  let phase = 'Awaiting plate read';
+  if (auth && auth.status === 'crossed') phase = 'Simulated crossing confirmed';
+  else if (auth && auth.status === 'acknowledged') phase = 'Awaiting simulated crossing';
+  else if (completed && current.status === 'crossed') phase = 'Simulated crossing confirmed';
+  else if (completed && current.status === 'expired') phase = 'Authorization expired · no crossing';
+  else if (auth && state.server && state.server.canAck) phase = 'Awaiting simulated barrier acknowledgement';
+  else if (auth) phase = 'Decision recorded · action required';
+  else if (observation) phase = 'Latest observation only · no actionable authorization';
+  else if (current) phase = 'Decision recorded';
+  setText('autoCamera', source);
+  setText('autoDetection', detection);
+  setText('autoPlate', current && current.plate ? current.plate : '—');
+  setText('autoDecision', current ? recordDecision(current, 'recorded') : 'No decision yet');
+  setText('autoReason', recordReason(current, 'Awaiting recognition evidence'));
+  setText('autoBay', currentBay(visit, current));
+  setText('autoZone', currentZone(visit, current));
+  setText('autoPhase', phase);
+  setText('autoBarrier', gate.barrier || 'closed');
+  setText('autoWorker', evidence ? 'Live OCR decision recorded at ' + stamp(evidence.issuedAt)
+    : unrelatedLive ? 'Unrelated live observation at ' + stamp(unrelatedLive.issuedAt)
+      : 'No live OCR decision received by this kiosk');
+  const verdict = el('autoDecision');
+  if (verdict) {
+    verdict.className = 'verdict'
+      + (approved ? ' ok' : current && (current.decision === 'denied' || (completed && current.status === 'expired')) ? ' denied' : '');
+  }
+  const badge = el('autoModeBadge');
+  if (badge) {
+    const active = !!evidence && approved && (!!auth || completed);
+    badge.textContent = active ? 'Automation active' : evidence ? 'Live decision received' : 'Automation ready';
+    badge.className = 'badge ' + (active ? 'ok' : 'sim');
+  }
+}
+
+function renderDecisionInfo(gate) {
+  const { current, observation } = gateRecords(gate);
+  const visit = gate.visit || null;
+  setText('latestPlate', current && current.plate ? current.plate : '—');
+  setText('latestDecision', current ? recordDecision(current) : 'Awaiting evidence');
+  setText('latestReason', recordReason(current));
+  setText('assignmentBay', currentBay(visit, current));
+  setText('assignmentZone', currentZone(visit, current));
+  setText('latestObservationPlate', observation && observation.plate ? observation.plate : '—');
+  setText('latestObservationDecision', observation ? recordDecision(observation) : '—');
+  setText('latestObservationReason', observation ? recordReason(observation) : 'No unrelated decision recorded');
+}
+
+function renderWorkerInfo(gate) {
+  const { current, observation } = gateRecords(gate);
+  const currentLive = !!current && current.sourceMode === 'live';
+  const observationLive = !!observation && observation.sourceMode === 'live';
+  const reported = currentLive ? current : observationLive ? observation : null;
+  const unrelated = reported === observation;
+  setText('workerStatus', currentLive ? 'Live plate decision recorded'
+    : observationLive ? 'Unrelated live observation only' : 'No live plate decision recorded');
+  setText('workerSource', reported
+    ? [reported.evidenceType || reported.source || 'live OCR', reported.decision || reported.status, unrelated ? 'unrelated observation' : ''].filter(Boolean).join(' · ')
+    : 'Fallback input only');
+  setText('workerLast', reported ? stamp(reported.issuedAt) + (unrelated ? ' · unrelated' : '') : '—');
+  const cmd = gate.lastCommand || gate.barrierCommand || null;
+  setText('workerBarrier', cmd ? [cmd.command, cmd.recognitionSource || cmd.sourceMode, cmd.simulated ? 'simulated' : 'live'].filter(Boolean).join(' · ') : 'No active command');
+  const note = el('workerNote');
+  if (note && reported) note.textContent = 'Status is inferred from the lane server decision history. Recognition evidence follows its recorded source mode; barrier and crossing execution remain simulated. The optional OpenCV preview, when enabled, runs locally in the worker.' + (unrelated ? ' This latest observation is unrelated to the actionable authorization.' : '');
+}
+
+function renderWorkflow(gate) {
+  const { auth, current, observation, completed } = gateRecords(gate);
+  const history = gate.authorizationHistory || [];
+  const hasEvidence = !!(current || history.length);
+  const plateNote = current && current.plate
+    ? current.plate + ' · ' + (current.sourceMode || 'unknown source') : 'Decision recorded';
+  setStep('stepPlate', hasEvidence ? 'done' : 'pending', hasEvidence
+    ? plateNote + (observation ? ' · later read ' + (observation.plate || '—') + ' is unrelated' : '')
+    : 'Awaiting worker or fallback read');
+  if (!hasEvidence) {
+    setStep('stepDecision', 'pending', 'Awaiting decision');
+    setStep('stepBarrier', 'pending', 'No active command');
+    setStep('stepCrossing', 'pending', 'Awaiting authorization');
+    setStep('stepRecord', 'pending', 'No claim recorded by this page');
+    return;
+  }
+  const approved = !!auth && auth.decision === 'approved';
+  const crossed = !!current && current.decision === 'approved' && current.status === 'crossed';
+  if (approved) setStep('stepDecision', 'done', 'Approved · ' + String(auth.reason || 'AUTHORIZED'));
+  else if (crossed) setStep('stepDecision', 'done', 'Crossing confirmed · no new authorization');
+  else if (completed && current.status === 'expired') setStep('stepDecision', 'blocked', 'Authorization expired · authorize again');
+  else setStep('stepDecision', 'blocked', 'Denied · ' + String(recordReason(current, 'pending')));
+  const barrierActive = !!current && !!gate.barrier && gate.barrier !== 'closed'
+    && (approved || crossed || current.decision === 'approved');
+  setStep('stepBarrier', crossed ? 'done' : barrierActive ? 'active' : 'pending',
+    crossed ? 'Closed · simulated crossing confirmed'
+      : gate.barrier ? String(gate.barrier).toUpperCase() + (gate.barrier === 'closed' ? ' · no active raise' : ' · simulated command')
+        : 'No active command for this decision');
+  setStep('stepCrossing', crossed ? 'done' : approved ? 'active' : 'blocked',
+    crossed ? 'Server status: crossed' : approved ? 'Awaiting simulated crossing' : 'No crossing for denied plate');
+  const outcome = state.lastCrossingOutcome;
+  const outcomeMatches = !!outcome && !!current && outcome.plate === current.plate;
+  if (outcomeMatches && outcome.parked) setStep('stepRecord', 'done', 'Parking confirmed by server response at ' + stamp(outcome.at));
+  else if (outcomeMatches && outcome.released) setStep('stepRecord', 'done', 'Bay release recorded by server response at ' + stamp(outcome.at));
+  else if (crossed) setStep('stepRecord', 'pending', 'Crossing confirmed; no parking or release claim asserted');
+  else setStep('stepRecord', 'pending', 'No claim recorded by this page');
+}
+
+function autoKey(id, operation) { return id + ':' + operation; }
+
+function clearAutoRetry(key) {
+  const timer = state.autoRetryTimers.get(key);
+  if (timer) clearTimeout(timer);
+  state.autoRetryTimers.delete(key);
+}
+
+function hasAutoRetry(id) {
+  return [...state.autoRetryTimers.keys()].some(key => key.startsWith(id + ':'));
+}
+
+function resetAutoState(authId = null) {
+  for (const timer of state.autoRetryTimers.values()) clearTimeout(timer);
+  state.autoRetryTimers.clear();
+  state.autoInFlight.clear();
+  state.autoAttempts.clear();
+  state.autoRequestIds.clear();
+  state.autoAcked.clear();
+  state.autoCrossed.clear();
+  state.autoStopped.clear();
+  state.autoAuthId = authId;
+}
+
+function isTransientAutoError(error) {
+  if (!error || error.application) return false;
+  if (error.status === undefined || error.status === 0) return true;
+  return error.status === 408 || error.status === 429 || error.status >= 500;
+}
+
+function autoContextCurrent(id, lane) {
+  const current = state.server && state.server.authorization;
+  // Automatic steps belong to an authorization, not to the manual countdown
+  // token (which polling advances whenever the server status changes).
+  return state.lane === lane && !!current && current.id === id;
+}
+
+function recordAutoSuccess(id, operation) {
+  const key = autoKey(id, operation);
+  clearAutoRetry(key);
+  state.autoInFlight.delete(key);
+  state.autoAttempts.delete(key);
+  if (operation === 'ack') state.autoAcked.add(id);
+  else state.autoCrossed.add(id);
+}
+
+// Temporary failures retry with the same operation identity and bounded
+// exponential backoff. Permanent rejections stop automation and show the
+// server's actual error.
+function scheduleAutoRetry(key, id, operation, lane, attempts, error) {
+  if (!isTransientAutoError(error) || attempts >= AUTO_MAX_ATTEMPTS) {
+    state.autoStopped.add(id);
+    setStatus('Live camera ' + operation + ' stopped: ' + error.message);
+    return;
+  }
+  const delay = Math.min(1200, 250 * (2 ** (attempts - 1)));
+  clearAutoRetry(key);
+  const timer = setTimeout(() => {
+    state.autoRetryTimers.delete(key);
+    const current = state.server && state.server.authorization;
+    if (autoContextCurrent(id, lane) && !state.autoStopped.has(id)) {
+      autoAdvanceLive(current, operation);
+    }
+  }, delay);
+  state.autoRetryTimers.set(key, timer);
+  setStatus('Live camera ' + operation + ' failed (' + error.message + '); retrying…');
+}
+
+// A live OCR decision is evidence about the plate, not a claim that the
+// barrier or crossing is physical. The kiosk completes those simulation steps
+// automatically so no second plate authorization or human operator is needed.
+async function autoAdvanceLive(serverAuth, forcedOperation = null) {
+  if (!serverAuth || serverAuth.decision !== 'approved'
+      || serverAuth.sourceMode !== 'live') return;
+  const id = serverAuth.id;
+  const lane = state.lane;
+  const current = state.server && state.server.authorization;
+  if (!current || current.id !== id || state.autoStopped.has(id)) return;
+  if (state.autoAuthId !== id) resetAutoState(id);
+
+  const ackKey = autoKey(id, 'ack');
+  const crossKey = autoKey(id, 'cross');
+  if (state.autoInFlight.has(ackKey) || state.autoInFlight.has(crossKey)
+      || state.autoRetryTimers.has(ackKey) || state.autoRetryTimers.has(crossKey)) return;
+
+  let operation = forcedOperation;
+  if (!operation) {
+    if (!state.autoAcked.has(id) && state.server.canAck && serverAuth.commandId) {
+      operation = 'ack';
+    } else if (!state.autoCrossed.has(id) && state.server.canCross) {
+      operation = 'cross';
+    } else {
+      return;
+    }
+  }
+  // Authoritative server state can confirm an operation whose response was
+  // lost before the UI marked it complete.
+  if (operation === 'ack' && (state.autoAcked.has(id)
+      || serverAuth.status === 'acknowledged' || serverAuth.status === 'crossed')) {
+    recordAutoSuccess(id, 'ack');
+    await refresh();
+    return;
+  }
+  if (operation === 'cross' && (state.autoCrossed.has(id)
+      || serverAuth.status === 'crossed')) {
+    recordAutoSuccess(id, 'cross');
+    state.completed = true;
+    return;
+  }
+  if (operation === 'ack' && !serverAuth.commandId) return;
+  if (operation === 'cross' && (!state.server.canCross || !serverAuth.visitId)) return;
+
+  const key = autoKey(id, operation);
+  const attempts = (state.autoAttempts.get(key) || 0) + 1;
+  if (attempts > AUTO_MAX_ATTEMPTS) {
+    state.autoStopped.add(id);
+    setStatus('Live camera ' + operation + ' stopped after ' + AUTO_MAX_ATTEMPTS + ' attempts');
+    return;
+  }
+  state.autoAttempts.set(key, attempts);
+  state.autoInFlight.add(key);
+  try {
+    if (operation === 'ack') {
+      setStatus('Live camera read recognized. Raising the simulated barrier automatically…');
+      await apiDecision('/api/gate/ack', {
+        method: 'POST', body: JSON.stringify({ commandId: serverAuth.commandId })
+      });
+      if (!autoContextCurrent(id, lane)) return;
+      recordAutoSuccess(id, 'ack');
+      setStatus('Live camera read → simulated barrier acknowledged; completing simulated crossing automatically.');
+      await refresh();
+      return;
+    }
+
+    let requestId = state.autoRequestIds.get(crossKey);
+    if (!requestId) {
+      requestId = newRequestId();
+      state.autoRequestIds.set(crossKey, requestId);
+    }
+    setStatus('Live camera read → simulated crossing in progress…');
+    const result = await apiDecision('/api/gate/cross', {
+      method: 'POST',
+      body: JSON.stringify({
+        visitId: serverAuth.visitId,
+        direction: lane === 'entrance' ? 'inward' : 'outward',
+        simulated: true,
+        authorizationId: id,
+        requestId
+      })
+    });
+    if (!autoContextCurrent(id, lane)) return;
+    recordAutoSuccess(id, 'cross');
+    state.completed = true;
+    const parked = !!(result.parking && result.parking.ok !== false
+      && result.parking.status === 'confirmed_parked');
+    const released = result.bayReleased === true;
+    state.lastCrossingOutcome = { parked, released, at: Date.now(), plate: serverAuth.plate };
+    const suffix = parked ? ' · auto-parked at ' + result.parking.bay
+      : (released ? ' · slot released' : '');
+    setStatus('Live camera read → Simulated crossing confirmed' + suffix
+      + '. Recognition evidence remains live OCR; crossing and barrier were simulated.');
+    showResult({
+      ok: true, reason: 'SIMULATED_CROSSING',
+      display: serverAuth.plate + ' · live OCR → simulated crossing' + suffix,
+      bay: parked ? result.parking.bay : serverAuth.bay,
+      zone: (state.server && state.server.visit && state.server.visit.zone) || '',
+      visit: result.visit
+    }, 'Live camera read');
+    await refresh();
+  } catch (error) {
+    state.autoInFlight.delete(key);
+    if (!autoContextCurrent(id, lane)) return;
+    scheduleAutoRetry(key, id, operation, lane, attempts, error);
+    await refresh();
+  }
+}
+
+function showAwaiting(text) {
+  el('result').className = 'result';
+  el('result').replaceChildren(
+    node('div', 'reason', text || 'Awaiting plate read'),
+    node('p', 'subtle', 'Choose a demo plate below, then authorize. Camera reads appear here automatically.')
+  );
+}
+
+function showResult(result, action) {
+  const box = el('result');
+  const ok = !!result.ok;
+  box.className = 'result ' + (ok ? 'ok' : 'denied');
+  const reason = result.reason || result.display || (ok ? 'APPROVED' : 'DENIED');
+  const children = [node('div', 'reason', (action ? action + ' · ' : '') + reason)];
+  const title = node('p');
+  title.append(node('strong', '', result.display || (ok ? 'Approved' : 'Denied')));
+  children.push(title);
+  const items = [];
+  if (ok) {
+    if (result.bay) items.push('Assigned slot: ' + result.bay + (result.zone ? ' · ' + result.zone : ''));
+    if (result.zone && !result.bay) items.push('Zone: ' + result.zone);
+    if (result.student && result.student.studentId) items.push('Student: ' + result.student.studentId);
+    if (result.reason === 'REPLAY') items.push('Existing hold replayed — no duplicate assignment');
+    if (result.visit && result.visit.status) items.push('Server visit status: ' + result.visit.status);
+  } else {
+    const detail = typeof result.detail === 'string' ? result.detail
+      : (result.detail && (result.detail.reason || result.detail.detail) ? String(result.detail.reason || result.detail.detail) : '');
+    items.push((result.denied ? 'Discrepancy raised. ' : '') + 'No slot assigned and no barrier raised.' + (detail ? ' Server reason: ' + detail : ''));
+  }
+  if (items.length) {
+    const list = node('ul');
+    items.forEach(item => list.append(node('li', '', item)));
+    children.push(list);
+  }
+  box.replaceChildren(...children);
+}
+
+function normalizeAuthorization(auth) {
+  return {
+    ok: auth.decision === 'approved',
+    authorizationId: auth.id,
+    decision: auth.decision,
+    status: auth.status,
+    reason: auth.reason,
+    detail: auth.detail,
+    decision: auth.decision,
+    display: auth.display,
+    bay: auth.bay,
+    zone: auth.zone || '',
+    student: auth.student,
+    plate: auth.plate,
+    sourceMode: auth.sourceMode,
+    source: auth.source,
+    evidenceType: auth.evidenceType,
+    gate_command: { id: auth.commandId },
+    visit: { id: auth.visitId, plate: auth.plate }
+  };
+}
+
+function renderServerState(gate, summary) {
+  el('barrier').dataset.state = gate.barrier;
+  el('barrierState').textContent = gate.barrier;
+  const cmd = gate.lastCommand;
+  el('barrierNote').textContent = cmd
+    ? cmd.command.toUpperCase() + ' · ' + cmd.sourceMode + (cmd.simulated ? ' · simulated' : ' · live')
+    : 'No active gate command';
+  const counts = summary.bayCounts || {};
+  // Legacy `summary.occupied` means all unavailable bays; never present it as
+  // confirmed occupancy. Older summaries without an explicit field show `—`.
+  const confirmed = Number.isFinite(+counts.confirmedOccupied) ? +counts.confirmedOccupied
+    : Number.isFinite(+counts.physicallyOccupied) ? +counts.physicallyOccupied : null;
+  setText('availableCount', Number.isFinite(+counts.assignable) ? +counts.assignable : summary.available);
+  setText('occupiedCount', confirmed);
+  setText('reservedCount', counts.reserved !== undefined ? counts.reserved : counts.held);
+  setText('insideCount', summary.vehiclesInside);
+  setText('summaryTime', 'Authoritative public summary at ' + stamp(summary.timestamp)
+    + ' · ' + (counts.disputed !== undefined ? counts.disputed : '—') + ' disputed bay(s) not assignable');
+
+  renderAutomationInfo(gate);
+  renderDecisionInfo(gate);
+  renderWorkerInfo(gate);
+  renderWorkflow(gate);
+
+  const entries = gate.authorizationHistory && gate.authorizationHistory.length
+    ? gate.authorizationHistory.map(item => [item.decision || item.status || 'decision', item.plate || '—', item.reason || '—', item.sourceMode || 'unknown'].join(' · '))
+    : (gate.pending.length ? gate.pending.map(c => c.command + ' · ' + c.sourceMode) : []);
+  el('commandLog').replaceChildren(...(entries.length
+    ? entries.map(text => node('li', '', text))
+    : [node('li', '', 'No decisions yet')]));
+}
+
+function updateButtons() {
+  const auth = state.authorization;
+  const serverAuth = state.server && state.server.authorization;
+  const same = auth && serverAuth && auth.authorizationId === serverAuth.id;
+  const live = !!serverAuth && serverAuth.sourceMode === 'live';
+  el('ackBtn').disabled = live || !(same && state.server.canAck && state.countdown === null);
+  el('crossBtn').disabled = live || !(
+    same && state.server.canCross && state.countdown === null && !state.completed
+  );
+  setText('fallbackNote', live
+    ? 'Live worker authorization is active. The simulated barrier and crossing complete automatically; fallback confirmation is disabled.'
+    : 'Fallback controls require manual confirmation of the simulated barrier, then the simulated crossing.');
+}
+
+async function refresh() {
+  const refreshId = ++state.refreshSeq;
+  const laneAtStart = state.lane;
+  try {
+    const [gate, summary] = await Promise.all([
+      api('/api/gate/state?lane=' + encodeURIComponent(laneAtStart)),
+      api('/api/public/summary')
+    ]);
+    // A slow polling response must not overwrite a newer lane or authorization.
+    if (refreshId < state.lastCompletedRefresh || laneAtStart !== state.lane
+        || state.lane !== gate.lane) return;
+    state.lastCompletedRefresh = refreshId;
+    state.server = gate;
+    renderServerState(gate, summary);
+
+    const serverAuth = gate.authorization;
+    const key = serverAuth ? serverAuth.id + ':' + serverAuth.status : 'none';
+    if (key !== state.syncKey) {
+      state.syncKey = key;
+      if (!serverAuth) {
+        resetAutoState(null);
+        state.authorization = null;
+        stopCountdown();
+        state.completed = false;
+        showAwaiting('No authorization for this lane');
+      } else {
+        if (serverAuth.id !== state.autoAuthId) resetAutoState(serverAuth.id);
+        const adopted = normalizeAuthorization(serverAuth);
+        adopted.zone = (gate.visit && gate.visit.zone) || adopted.zone || '';
+        state.authorization = adopted;
+        stopCountdown();
+        state.completed = serverAuth.status === 'crossed';
+        if (serverAuth.status === 'expired') {
+          showResult({ ok: false, reason: 'AUTHORIZATION_EXPIRED', display: 'Barrier authorization expired' }, 'Server sync');
+          setStatus('Authorization expired. Authorize the plate again.');
+        } else if (serverAuth.status === 'crossed') {
+          if (adopted.sourceMode === 'live') {
+            // Authoritative server state confirms both simulation steps even
+            // when a mutation response was lost before the UI received it.
+            state.autoAcked.add(serverAuth.id);
+            state.autoCrossed.add(serverAuth.id);
+          }
+          showResult({ ok: true, reason: 'CROSSING_CONFIRMED', display: serverAuth.display, bay: serverAuth.bay, visit: adopted.visit }, 'Server sync');
+          const liveProvenance = adopted.sourceMode === 'live';
+          const statusText = el('crossStatus').textContent;
+          if (liveProvenance && !statusText.includes('Recognition evidence remains live OCR')) {
+            // A polling refresh can resolve before the automation write finishes.
+            // Keep the live/simulated split visible without claiming parking or
+            // release that the crossing response did not report.
+            setStatus('Live camera read → Simulated crossing confirmed'
+              + '. Recognition evidence remains live OCR; crossing and barrier were simulated.');
+          } else if (!liveProvenance && !statusText.includes('Simulated crossing confirmed')) {
+            setStatus('Crossing already confirmed on the server.');
+          }
+        } else {
+          showResult({
+            ok: adopted.ok, reason: serverAuth.status.toUpperCase(),
+            display: serverAuth.display, bay: serverAuth.bay,
+            student: serverAuth.student, visit: adopted.visit
+          }, 'Server sync');
+          if (adopted.sourceMode === 'live') {
+            if (serverAuth.status === 'acknowledged') state.autoAcked.add(serverAuth.id);
+            if (!state.autoStopped.has(serverAuth.id) && !hasAutoRetry(serverAuth.id)) {
+              setStatus(serverAuth.status === 'acknowledged'
+                ? 'Live camera read → simulated barrier acknowledged; completing simulated crossing automatically.'
+                : 'Live camera read recognized. Simulating barrier raise and crossing automatically.');
+            }
+          } else {
+            setStatus(serverAuth.status === 'acknowledged'
+              ? 'Fallback barrier acknowledged. Use “Simulate fallback crossing” to start the 3-second countdown.'
+              : 'Fallback barrier raise queued. Acknowledge before simulating the crossing.');
+          }
+        }
+      }
+    }
+    updateButtons();
+    if (serverAuth && serverAuth.decision === 'approved'
+        && serverAuth.id === state.authorization.authorizationId) {
+      autoAdvanceLive(serverAuth);
+    }
+  } catch (error) {
+    // Even a failed poll supersedes older in-flight responses.
+    state.lastCompletedRefresh = Math.max(state.lastCompletedRefresh, refreshId);
+    el('barrierNote').textContent = 'Unable to reach server: ' + error.message;
+    el('ackBtn').disabled = true;
+    el('crossBtn').disabled = true;
+  }
+}
+
+function setLane(lane) {
+  state.lane = lane;
+  setText('laneLabel', lane === 'entrance' ? 'Entrance' : 'Exit');
+  const cameraLaneSelect = el('cameraLaneSelect');
+  if (cameraLaneSelect) cameraLaneSelect.value = lane;
+  setText('cameraLane', lane === 'entrance' ? 'Entrance' : 'Exit');
+  // A running local worker is switched by one serialized start command; the
+  // server stops the old worker before starting the new lane. Entrance plate
+  // evidence and authorization are never carried into the exit readout.
+  if (camera.running) queueCameraCommand(() => startCamera(lane));
+  state.lastCrossingOutcome = null;
+  stopCountdown();
+  resetAutoState(null);
+  state.authorization = null;
+  state.server = null;
+  state.completed = false;
+  state.syncKey = 'none';
+  document.querySelectorAll('#laneSwitch button').forEach(button =>
+    button.setAttribute('aria-pressed', String(button.dataset.lane === lane)));
+  el('ackBtn').disabled = true;
+  el('crossBtn').disabled = true;
+  setStatus('Authorize a plate to enable the simulated crossing.');
+  showAwaiting('No authorization for this lane');
+  refresh();
+}
+
+async function authorize() {
+  stopCountdown();
+  state.lastCrossingOutcome = null;
+  state.completed = false;
+  const plate = el('plateInput').value.trim().toUpperCase();
+  if (!plate) {
+    showResult({ ok: false, reason: 'PLATE_REQUIRED', display: 'License plate required' }, 'Denied');
+    return;
+  }
+  const body = {
+    plate, lane: state.lane, mode: state.mode, confidence: 0.99,
+    requestId: newRequestId()
+  };
+  const sticker = el('stickerInput').value.trim();
+  if (sticker) body.stickerId = sticker;
+  try {
+    const result = await api('/api/gate/authorize', { method: 'POST', body: JSON.stringify(body) });
+    state.authorization = result.ok ? result : null;
+    state.syncKey = result.authorizationId
+      ? result.authorizationId + ':' + (result.status || 'pending')
+      : 'none';
+    showResult(result, state.mode === 'synthetic' ? 'Synthetic read' : 'Manual read');
+    setStatus(result.ok
+      ? 'Fallback barrier raise queued. Acknowledge before simulating the crossing.'
+      : 'No crossing is possible for a denied vehicle.');
+    await refresh();
+  } catch (error) {
+    state.authorization = null;
+    showResult({ ok: false, reason: error.message, display: 'Authorization unavailable' }, 'Error');
+    setStatus('Unable to authorize plate: ' + error.message);
+    el('ackBtn').disabled = true;
+    el('crossBtn').disabled = true;
+  }
+}
+
+async function acknowledge() {
+  const auth = state.authorization;
+  if (!auth || auth.sourceMode === 'live') return;
+  if (!auth || !auth.gate_command || !auth.gate_command.id) return;
+  el('ackBtn').disabled = true;
+  try {
+    const ack = await apiDecision('/api/gate/ack', {
+      method: 'POST', body: JSON.stringify({ commandId: auth.gate_command.id })
+    });
+    setStatus('Fallback barrier acknowledged (' + ack.command.command + '). Use “Simulate fallback crossing” to start the 3-second countdown.');
+    await refresh();
+  } catch (error) {
+    setStatus('Unable to acknowledge command: ' + error.message);
+    await refresh();
+  }
+}
+
+async function performCrossing(auth, lane, token) {
+  if (token !== state.countdownToken || lane !== state.lane) return;
+  try {
+    const result = await apiDecision('/api/gate/cross', {
+      method: 'POST',
+      body: JSON.stringify({
+        visitId: auth.visit.id,
+        direction: lane === 'entrance' ? 'inward' : 'outward',
+        simulated: true,
+        authorizationId: auth.authorizationId,
+        requestId: newRequestId()
+      })
+    });
+    state.completed = true;
+    const parked = !!(result.parking && result.parking.ok !== false
+      && result.parking.status === 'confirmed_parked');
+    const released = result.bayReleased === true;
+    state.lastCrossingOutcome = { parked, released, at: Date.now(), plate: auth.visit.plate || auth.plate };
+    const suffix = parked ? ' · auto-parked at ' + result.parking.bay
+      : (released ? ' · slot released' : '');
+    setStatus('Simulated crossing confirmed' + (result.reason ? ' (' + result.reason + ')' : '')
+      + suffix + '. The barrier lowered automatically.');
+    showResult({
+      ok: true, reason: 'SIMULATED_CROSSING',
+      display: auth.visit.plate + suffix,
+      bay: result.parking ? result.parking.bay : auth.bay,
+      zone: (state.server && state.server.visit && state.server.visit.zone) || '',
+      visit: result.visit
+    }, 'Simulated crossing');
+    await refresh();
+  } catch (error) {
+    state.completed = false;
+    setStatus('Unable to confirm crossing: ' + error.message);
+    await refresh();
+  }
+}
+
+function startCrossing() {
+  const auth = state.authorization;
+  if (!auth || auth.sourceMode === 'live') return;
+  if (!auth || !state.server || !state.server.canCross || state.countdown !== null) return;
+  const lane = state.lane;
+  const token = state.countdownToken + 1;
+  state.countdownToken = token;
+  state.completed = true;
+  el('crossBtn').disabled = true;
+  el('ackBtn').disabled = true;
+  let remaining = 3;
+  setStatus('Simulated crossing in 3 seconds…');
+  state.countdown = setInterval(() => {
+    if (token !== state.countdownToken || lane !== state.lane) return;
+    remaining -= 1;
+    if (remaining > 0) {
+      setStatus('Simulated crossing in ' + remaining + ' second' + (remaining === 1 ? '' : 's') + '…');
+      return;
+    }
+    if (state.countdown !== null) {
+      clearInterval(state.countdown);
+      state.countdown = null;
+    }
+    performCrossing(auth, lane, token);
+  }, 1000);
+}
+
+async function loadDemoPlates() {
+  try {
+    const doc = await api('/api/gate/demo-plates');
+    el('plateOptions').replaceChildren(...doc.plates.map(plate => {
+      const option = node('option', '', plate.plate + ' · ' + plate.studentId + ' · ' + plate.sticker);
+      option.value = plate.plate;
+      return option;
+    }));
+    const today = new Date().toISOString().slice(0, 10);
+    el('demoPlateList').replaceChildren(...doc.plates.map(plate => {
+      const chip = node(
+        'button',
+        'plate-chip' + (plate.revoked || plate.enrollment !== 'active' || plate.expiry < today ? ' invalid' : ''),
+        plate.plate + ' '
+      );
+      chip.type = 'button';
+      chip.dataset.plate = plate.plate;
+      chip.append(node('span', '', plate.studentId));
+      return chip;
+    }));
+  } catch (error) {
+    el('demoPlateList').replaceChildren(node('span', 'muted', 'Demo plate list unavailable: ' + error.message));
+  }
+}
+
+document.addEventListener('click', event => {
+  const lane = event.target.closest('#laneSwitch button');
+  if (lane) { setLane(lane.dataset.lane); return; }
+  const chip = event.target.closest('[data-plate]');
+  if (chip) {
+    el('plateInput').value = chip.dataset.plate;
+    el('stickerInput').value = '';
+    el('plateInput').focus();
+  }
+});
+el('modeSelect').addEventListener('change', event => {
+  state.mode = event.target.value;
+  el('modeBadge').textContent = state.mode === 'synthetic' ? 'Fallback · Synthetic' : 'Fallback · Manual';
+});
+el('cameraDevice').addEventListener('change', () => setCameraError(''));
+el('cameraLaneSelect').addEventListener('change', event => setLane(event.target.value));
+el('cameraStartBtn').addEventListener('click', () => queueCameraCommand(() => startCamera(state.lane)));
+el('cameraStopBtn').addEventListener('click', () => queueCameraCommand(stopCamera));
+el('cameraPreview').addEventListener('load', () => {
+  if (!camera.running) return;
+  camera.previewConnected = true;
+  camera.previewLoading = false;
+  camera.imgError = false;
+  camera.failedUrl = null;
+  camera.blockedUrl = null;
+  clearCameraReconnect();
+  renderCamera(camera.status);
+});
+el('cameraPreview').addEventListener('error', () => {
+  camera.previewConnected = false;
+  camera.previewLoading = false;
+  camera.imgError = true;
+  if (camera.streamUrl) camera.failedUrl = camera.streamUrl;
+  camera.reconnectReason = 'Preview stream ended; no live frames available.';
+  renderCamera(camera.status);
+});
+el('authorizeBtn').addEventListener('click', authorize);
+el('ackBtn').addEventListener('click', acknowledge);
+el('crossBtn').addEventListener('click', startCrossing);
+el('resetBtn').addEventListener('click', () => {
+  stopCountdown();
+  state.lastCrossingOutcome = null;
+  resetAutoState(null);
+  el('plateInput').value = '';
+  el('stickerInput').value = '';
+  state.authorization = null;
+  state.server = null;
+  state.completed = false;
+  state.syncKey = 'none';
+  el('ackBtn').disabled = true;
+  el('crossBtn').disabled = true;
+  setStatus('Authorize a plate to enable the simulated crossing.');
+  showAwaiting();
+  refresh();
+});
+el('plateInput').addEventListener('keydown', event => { if (event.key === 'Enter') authorize(); });
+loadDemoPlates();
+loadCameraDevices();
+renderCamera(null);
+scheduleCameraPoll();
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body></html>

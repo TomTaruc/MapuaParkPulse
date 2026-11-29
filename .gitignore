@@ -1,6 +1,60 @@
+# Python bytecode / caches
 __pycache__/
-*.pyc
-*.tmp
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime state and generated demo data
 parkpulse_live_state.json
 parkpulse_demo_accounts.json
+parkpulse.db
+parkpulse.db-wal
+parkpulse.db-shm
+parkpulse.db-journal
+*.sqlite3
+demo_assets/
+demo_plates.json
+camera_keys.json
+.camera/
+
+# Local environment and packages
 .env
+.venv/
+venv/
+env/
+pyvenv.cfg
+*.egg-info/
+build/
+dist/
+
+# Vision dependency cache / model weights (installed outside the repo)
+*.pt
+*.pth
+*.onnx
+*.engine
+.cache/torch/hub/checkpoints/
+models/
+yolov8n.pt
+
+# Browser test and editor artifacts
+node_modules/
+*.log
+test-results/
+playwright-report/
+blob-report/
+screenshots/
+snapshots/
+*-audit.png
+homepage-audit.png
+flowboard-audit.png
+gate-audit.png
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Coverage output
+.coverage
+coverage.xml
+htmlcov/
