@@ -96,6 +96,8 @@
 .v9-cameras td:last-child .form-grid{grid-template-columns:minmax(0,1fr) auto;align-items:end}
 .form-grid>*{min-width:0}
 /* V9 spacing and responsive polish; existing map artwork untouched. */
+.assignment-ring text{font-size:12px;stroke-width:1.5px}
+@media(max-width:640px){.assignment-ring text{font-size:12px}}
 .student-layout{align-items:start}
 .student-layout .map-panel{align-self:start}
 .map-head{flex-wrap:wrap}
@@ -336,9 +338,9 @@ function legend(){return `<div class="legend"><span><b class="key occ"></b>Occup
 function pt(a,b,t){return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
 function polyFor(id){const group=zname(id),q=QUADS[group],n=+id.slice(2);const [start,end]=ZONES.find(z=>z[0]===group).slice(1),k=n-start,N=end-start+1;
   const [a,b,c,d]=q,t1=(k+.07)/N,t2=(k+.93)/N;if(group==='Upper'||group==='Inner')return [pt(a,b,t1),pt(a,b,t2),pt(d,c,t2),pt(d,c,t1)];return [pt(a,d,t1),pt(b,c,t1),pt(b,c,t2),pt(a,d,t2)]}
-function mapMarkup(){let body=BASE_FLOOR_SVG.replace('</svg>','').replace(/<\?xml[^>]*\?>/,'');for(const id of IDS){const pts=polyFor(id),cen=[pts.reduce((v,p)=>v+p[0],0)/4,pts.reduce((v,p)=>v+p[1],0)/4],active=isActive(id),stat=active?data.bay[id]:'inactive';body+=`<g class="bay-map-group ${stat}" aria-label="${id} ${stat}"><title>${id} ${stat}</title><polygon class="student-bay ${stat}" points="${pts.map(p=>p.join(',')).join(' ')}"/><text class="bay-label" x="${cen[0]}" y="${cen[1]}">${id.slice(-2)}</text></g>`}
+function mapMarkup(){let body=BASE_FLOOR_SVG.replace('</svg>','').replace(/<\?xml[^>]*\?>/,'');for(const id of IDS){const pts=polyFor(id),cen=[pts.reduce((v,p)=>v+p[0],0)/4,pts.reduce((v,p)=>v+p[1],0)/4],active=isActive(id),stat=active?data.bay[id]:'inactive';body+=`<g class="bay-map-group ${stat}" aria-label="${id} ${stat}"><title>${id} ${stat}</title><polygon class="student-bay ${stat}" points="${pts.map(p=>p.join(',')).join(' ')}"/>${myVisit()?.bay===id&&active?'':`<text class="bay-label" x="${cen[0]}" y="${cen[1]}">${id.slice(-2)}</text>`}</g>`}
   // Narrow dashed ring over the assigned bay; BASE_FLOOR_SVG and bay IDs are untouched.
-  const v=myVisit();if(v&&isActive(v.bay)){const pts=polyFor(v.bay),cen=[pts.reduce((s,p)=>s+p[0],0)/4,pts.reduce((s,p)=>s+p[1],0)/4];body+=`<g class="assignment-ring" aria-hidden="true"><polygon points="${pts.map(p=>p.join(',')).join(' ')}"/></g>`}
+  const v=myVisit();if(v&&isActive(v.bay)){const pts=polyFor(v.bay),cen=[pts.reduce((s,p)=>s+p[0],0)/4,pts.reduce((s,p)=>s+p[1],0)/4];body+=`<g class="assignment-ring" aria-hidden="true"><polygon points="${pts.map(p=>p.join(',')).join(' ')}"/><text x="${cen[0]}" y="${cen[1]}">${esc(v.bay)}</text></g>`}
   return body+'</svg>'}
 function assignmentLegend(){const v=myVisit();return v?.bay&&isActive(v.bay)?`<div class="assignment-legend"><i aria-hidden="true"></i>Dashed outline: your assigned bay ${esc(v.bay)}</div>`:''}
 function assignmentPanel(){const v=myVisit(),title='<p class="eyebrow">MY PARKING ASSIGNMENT</p>';
