@@ -129,6 +129,7 @@ jobs:
             homepage-audit.png
             flowboard-audit.png
             gate-audit.png
+            gate-v13-*-audit.png
           if-no-files-found: ignore
 
   cloud:
