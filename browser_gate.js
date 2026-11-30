@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let token=crypto.randomUUID();try{token=sessionStorage.getItem('parkpulse-kiosk-v12')||token;sessionStorage.setItem('parkpulse-kiosk-v12',token)}catch(_){}
-let stream=null,running=false,starting=false,epoch=0,frameReady=false,ocrSeq=0,ocrPending=null,polling=false,submitting=false,owned=null,submitted=null,ackSeen=0,completed=false,crossing=false,candidate='',candidateCount=0,blankReads=0,latched=false,spoken=new Set();
+let stream=null,running=false,starting=false,epoch=0,frameReady=false,ocrSeq=0,ocrPending=null,polling=false,submitting=false,owned=null,submitted=null,ackSeen=0,completed=false,crossing=false,candidate='',candidateCount=0,candidateScores=[],blankReads=0,latched=false,spoken=new Set();
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function error(msg){$('error').textContent=msg||''}
 async function api(path,body){
@@ -11,7 +11,7 @@ async function api(path,body){
  return result;
 }
 function say(key,message){if(spoken.has(key))return;spoken.add(key);if(!$('audio').checked||!window.speechSynthesis)return;try{const speech=new SpeechSynthesisUtterance(message);speech.lang='en-PH';speech.volume=Number($('volume').value);speechSynthesis.cancel();speechSynthesis.speak(speech)}catch(_){}}
-function resetPresence(){candidate='';candidateCount=0;blankReads=0;latched=false}
+function resetPresence(){candidate='';candidateCount=0;candidateScores=[];blankReads=0;latched=false}
 function stopCamera(){epoch++;running=false;starting=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('video').srcObject=null;$('start').disabled=false;$('stop').disabled=true;$('cameraStatus').textContent='Camera stopped';if(ocrPending){ocrPending.reject(Error('Camera stopped'));ocrPending=null}resetPresence()}
 function ocr(op,image,timeout=90000){
  if(ocrPending)return Promise.reject(Error('OCR busy'));
@@ -30,21 +30,59 @@ async function prepareOcr(run){
  await ocr('init',null,120000);if(run!==epoch)throw Error('Camera stopped');frameReady=true;
 }
 function capture(){
- const video=$('video'),canvas=$('crop');const sw=video.videoWidth,sh=video.videoHeight;if(!sw||!sh)return null;
+ const video=$('video'),canvas=$('crop'),sw=video.videoWidth,sh=video.videoHeight;
+ if(!sw||!sh)return null;
  const x=Math.floor(sw*.08),y=Math.floor(sh*.23),cw=Math.floor(sw*.84),ch=Math.floor(sh*.54);
- canvas.width=Math.min(1000,Math.max(500,cw));canvas.height=Math.round(canvas.width*ch/cw);
- const ctx=canvas.getContext('2d');ctx.drawImage(video,x,y,cw,ch,0,0,canvas.width,canvas.height);
- const image=ctx.getImageData(0,0,canvas.width,canvas.height);for(let i=0;i<image.data.length;i+=4){const gray=.299*image.data[i]+.587*image.data[i+1]+.114*image.data[i+2];image.data[i]=image.data[i+1]=image.data[i+2]=gray}ctx.putImageData(image,0,0);return canvas.toDataURL('image/png');
+ canvas.width=Math.min(720,cw);canvas.height=Math.max(1,Math.round(canvas.width*ch/cw));
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(video,x,y,cw,ch,0,0,canvas.width,canvas.height);
+ const w=canvas.width,h=canvas.height,img=ctx.getImageData(0,0,w,h),d=img.data;
+ const gray=new Uint8Array(w*h),hist=new Uint32Array(256);
+ for(let i=0,p=0;i<d.length;i+=4,p++){const v=(77*d[i]+150*d[i+1]+29*d[i+2])>>8;gray[p]=v;hist[v]++}
+ // Find a bright paper/screen plate on a dark surrounding image. If the
+ // candidate isn't a plausible rectangle, preserve the original ROI.
+ let sum=0,total=w*h;for(let i=0;i<256;i++)sum+=i*hist[i];
+ let weight=0,part=0,best=-1,threshold=127;
+ for(let i=0;i<256;i++){weight+=hist[i];part+=i*hist[i];if(!weight||weight===total)continue;
+  const diff=part/weight-(sum-part)/(total-weight),score=weight*(total-weight)*diff*diff;
+  if(score>best){best=score;threshold=i}
+ }
+ const bright=Math.max(135,threshold+12);let left=w,right=-1,top=h,bottom=-1;
+ const rows=new Uint32Array(h),cols=new Uint32Array(w);
+ for(let r=0;r<h;r++)for(let c=0;c<w;c++)if(gray[r*w+c]>=bright){rows[r]++;cols[c]++}
+ for(let r=0;r<h;r++)if(rows[r]>=w*.13){top=Math.min(top,r);bottom=r}
+ for(let c=0;c<w;c++)if(cols[c]>=h*.13){left=Math.min(left,c);right=c}
+ const bw=right-left+1,bh=bottom-top+1;
+ let x0=0,y0=0,x1=w,y1=h;
+ if(bw>=w*.25&&bh>=h*.2&&bw/bh>=1.4&&bw/bh<=7&&bw<w*.96&&bh<h*.98){
+  const pad=Math.max(5,Math.round(bh*.09));x0=Math.max(0,left-pad);y0=Math.max(0,top-pad);x1=Math.min(w,right+pad+1);y1=Math.min(h,bottom+pad+1);
+ }
+ // Contrast stretch the cropped image instead of OCR-ing the whole frame.
+ const ww=x1-x0,hh=y1-y0,out=ctx.createImageData(ww,hh),cropHist=new Uint32Array(256);
+ for(let r=y0;r<y1;r++)for(let c=x0;c<x1;c++)cropHist[gray[r*w+c]]++;
+ let lo=0,hi=255,n=0;while(lo<255&&(n+=cropHist[lo])<ww*hh*.025)lo++;
+ n=0;while(hi>0&&(n+=cropHist[hi])<ww*hh*.025)hi--;
+ const range=Math.max(45,hi-lo);
+ for(let r=0,p=0;r<hh;r++)for(let c=0;c<ww;c++,p+=4){
+  const v=Math.max(0,Math.min(255,Math.round((gray[(r+y0)*w+c+x0]-lo)*255/range)));
+  out.data[p]=out.data[p+1]=out.data[p+2]=v;out.data[p+3]=255;
+ }
+ canvas.width=ww;canvas.height=hh;canvas.getContext('2d').putImageData(out,0,0);
+ return canvas.toDataURL('image/png');
 }
 function readPlate(result){
- const raw=String(result.text||'').toUpperCase().replace(/\s/g,'');
+ // Trim surrounding punctuation only; never guess or substitute characters.
+ const raw=String(result.text||'').toUpperCase().replace(/\s/g,'').replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g,'');
  const confidence=Number(result.confidence)/100;
- if(!raw){blankReads++;candidate='';candidateCount=0;if(blankReads>=3)latched=false;return null}
+ if(!raw){blankReads++;candidate='';candidateCount=0;candidateScores=[];if(blankReads>=3)latched=false;return null}
  blankReads=0;
- if(!/^[A-Z]{3}[0-9]{4}$/.test(raw)||!Number.isFinite(confidence)||confidence<.75){candidate='';candidateCount=0;return null}
+ if(!/^[A-Z]{3}[0-9]{4}$/.test(raw)||!Number.isFinite(confidence)||confidence<.70||confidence>1){candidate='';candidateCount=0;candidateScores=[];return null}
  if(latched)return null;
- if(candidate===raw)candidateCount++;else{candidate=raw;candidateCount=1}
- return candidateCount>=2?{plate:raw,confidence}:null;
+ if(candidate!==raw){candidate=raw;candidateCount=0;candidateScores=[]}
+ candidateCount++;candidateScores.push(confidence);candidateScores=candidateScores.slice(-3);
+ const strong=candidateScores.slice(-2);
+ if(strong.length===2&&strong.every(v=>v>=.75))return {plate:raw,confidence:Math.min(...strong),confirmationScores:strong};
+ if(candidateScores.length===3&&candidateScores.every(v=>v>=.70))return {plate:raw,confidence:Math.min(...candidateScores),confirmationScores:[...candidateScores]};
+ return null;
 }
 async function submit(read,run){
  if(submitting||owned||!running||run!==epoch)return;
@@ -68,10 +106,10 @@ async function recognitionLoop(run){
    const result=await ocr('read',image,25000);
    if(!running||run!==epoch)return;
    const read=readPlate(result);
-   $('cameraStatus').textContent=latched?'Plate processed — remove it from view':read?'Plate confirmed: '+read.plate:result.text?.trim()?'Checking '+String(result.text).trim().slice(0,20)+' ('+Math.round(Number(result.confidence)||0)+'%)':'Scanning for a clear plate…';
+   $('cameraStatus').textContent=latched?'Plate processed — remove it from view':read?'Plate confirmed: '+read.plate:result.text?.trim()?'Checking '+String(result.text).trim().slice(0,20)+' ('+Math.round(Number(result.confidence)||0)+'%) · '+(candidateCount?candidateCount+' matching read'+(candidateCount===1?'':'s'):'hold plate steady'):'Scanning for a clear plate…';
    if(read)await submit(read,run);
   }catch(e){if(run!==epoch)return;frameReady=false;stopCamera();$('cameraStatus').textContent='OCR/camera failed — press Start camera to retry';error(e.message);return}
-  await wait(250);
+  await wait(80);
  }
 }
 async function startCamera(){
@@ -79,7 +117,7 @@ async function startCamera(){
  starting=true;const run=++epoch;$('start').disabled=true;$('stop').disabled=false;error('');
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw Error('HTTPS camera access is unavailable');
-  const captureStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:{ideal:'environment'}},audio:false});
+  const captureStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:960},height:{ideal:540},facingMode:{ideal:'environment'}},audio:false});
   if(run!==epoch){captureStream.getTracks().forEach(t=>t.stop());return}
   stream=captureStream;$('video').srcObject=stream;await $('video').play();
   if($('video').videoWidth&&$('video').videoHeight)$('video').parentElement.style.aspectRatio=$('video').videoWidth+'/'+$('video').videoHeight;
@@ -91,8 +129,7 @@ async function startCamera(){
 async function poll(){
  if(!token||polling)return;polling=true;const lane=$('lane').value;
  try{
-  const gate=await api('/api/browser-gate/state?lane='+lane);
-  const summary=await api('/api/public/summary');
+  const [gate,summary]=await Promise.all([api('/api/browser-gate/state?lane='+lane),api('/api/public/summary')]);
   const counts=summary.bayCounts||summary.counts||{};
   $('available').textContent=counts.assignable??summary.available??'—';
   $('occupied').textContent=counts.confirmedOccupied??summary.occupied??'—';

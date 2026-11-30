@@ -250,8 +250,12 @@ class CloudHandler(server.Handler):
                 confidence=body.get("confidence")
                 if lane not in ("entrance","exit") or not isinstance(plate,str) or not re.fullmatch(r"[A-Z]{3}[0-9]{4}",plate):
                     return self.respond(400,{"error":"Read a complete three-letter, four-digit plate"})
-                if isinstance(confidence,bool) or not isinstance(confidence,(float,int)) or not .75<=confidence<=1:
+                if isinstance(confidence,bool) or not isinstance(confidence,(float,int)) or not .70<=confidence<=1:
                     return self.respond(400,{"error":"OCR confidence too low"})
+                if confidence < .75:
+                    scores=body.get("confirmationScores")
+                    if not isinstance(scores,list) or len(scores)!=3 or any(isinstance(v,bool) or not isinstance(v,(float,int)) or not .70<=v<=1 for v in scores) or abs(min(scores)-confidence)>1e-6:
+                        return self.respond(400,{"error":"Moderate OCR confidence requires three matching readings"})
                 event_id=body.get("eventId")
                 if not isinstance(event_id,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}",event_id):
                     return self.respond(400,{"error":"Invalid observation identity"})
@@ -340,7 +344,7 @@ class CloudHandler(server.Handler):
                 if path.startswith("/api/browser-gate/"):
                     self.browser_gate(path,method)
                 elif path == "/api/health":
-                    self.respond(200, {"status":"ok","version":"12","ocrRevision":"self-hosted-1","mode":"cloud","storage":"postgresql-snapshot"})
+                    self.respond(200, {"status":"ok","version":"12","ocrRevision":"fast-scan-2","mode":"cloud","storage":"postgresql-snapshot"})
                 elif method == "GET":
                     super(CloudHandler,self).do_GET()
                 else:

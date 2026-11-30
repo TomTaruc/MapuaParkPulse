@@ -23,7 +23,7 @@ const server=http.createServer(async(req,res)=>{
  else if(url.pathname.startsWith('/api/browser-gate/')&&!req.headers['x-parkpulse-kiosk']){status=403;result={error:'Auth required'}}
  else if(url.pathname==='/api/browser-gate/state')result=gate();
  else if(url.pathname==='/api/browser-gate/read'){
-  reads++;assert.equal(body.plate,'ABC1234');assert(body.confidence>=.75);assert.equal(body.lane,'entrance');
+  reads++;assert.equal(body.plate,'ABC1234');assert(body.confidence>=.70);assert(body.confirmationScores.length===(body.confidence>=.75?2:3));assert.equal(body.lane,'entrance');
   if(!auth){auth={id:'auth-1',requestId:body.eventId,decision:'approved',status:'pending',plate:body.plate,bay:'S-11',commandId:'cmd-1',visitId:'visit-1'};result={ok:true,authorizationId:auth.id,bay:'S-11'}}
   else result={ok:false,reason:'ACTIVE_VISIT_EXISTS',detail:'Already inside',authorizationId:'denial-1'};
  }else if(url.pathname==='/api/browser-gate/ack'){acks++;ackAt=Date.now();auth.status='acknowledged';result={ok:true}}
@@ -47,7 +47,7 @@ const server=http.createServer(async(req,res)=>{
    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{
     const canvas=document.createElement('canvas');canvas.width=1280;canvas.height=720;
     const ctx=canvas.getContext('2d');window.mockPlate='ABC1234';
-    const draw=()=>{ctx.fillStyle='white';ctx.fillRect(0,0,1280,720);ctx.fillStyle='black';ctx.font='bold 145px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(window.mockPlate,640,360)};
+    const draw=()=>{ctx.fillStyle='#171717';ctx.fillRect(0,0,1280,720);ctx.fillStyle='#eeeeee';ctx.fillRect(260,255,760,210);ctx.fillStyle='#151515';ctx.font='bold 120px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(window.mockPlate,640,360);ctx.beginPath();ctx.arc(295,385,5,0,Math.PI*2);ctx.fill()};
     draw();setInterval(draw,100);return canvas.captureStream(10);
    }});
   });
@@ -57,8 +57,10 @@ const server=http.createServer(async(req,res)=>{
   await page.goto('http://127.0.0.1:'+server.address().port+'/gate');
   assert.equal(await page.locator('#signIn').count(),0,'Gate must open without sign-in');
   await page.locator('#start').click();
+  const started=Date.now();
   try{await page.waitForFunction(()=>document.querySelector('#crossing').textContent.includes('Simulated crossing confirmed'),{},{timeout:110000})}
   catch(e){console.log('camera',await page.locator('#cameraStatus').innerText(),'error',await page.locator('#error').innerText(),'decision',await page.locator('#decision').innerText());throw e}
+  console.log('Fast-scan synthetic camera start through crossing: '+(Date.now()-started)+' ms (includes model startup and crossing delay)');
   assert.equal(reads,1);assert.equal(acks,1);assert.equal(crosses,1);
   assert.equal(await page.locator('#bay').innerText(),'Assigned slot: S-11');
   await page.waitForTimeout(3500);
