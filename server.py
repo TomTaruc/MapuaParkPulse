@@ -788,6 +788,73 @@ def compute_advisory(conn: sqlite3.Connection, bay_counts: dict) -> str:
     return "AVAILABLE"
 
 
+DEMO_QUEUE_TTL_MS = 15 * 60 * 1000
+
+
+def queue_label_for_count(conn, count):
+    bands = json.loads(_parse_queue_bands(_setting(conn, "queue_bands",
+                       '{"LOW":[0,1],"MODERATE":[2,3],"HEAVY":[4,999]}')))
+    return next((label for label, (low, high) in bands.items()
+                 if low <= count <= high), "HEAVY")
+
+
+def demo_queue_count(conn):
+    return conn.execute("SELECT COUNT(*) AS n FROM simulated_arrivals WHERE expires_at>?",
+                        (now_ms(),)).fetchone()["n"]
+
+
+def record_demo_queue(conn, action):
+    count = demo_queue_count(conn)
+    t = now_ms()
+    conn.execute("INSERT OR REPLACE INTO meta (key,value) VALUES ('demo_queue_at',?)", (str(t),))
+    record_event(conn, "DEMO_QUEUE", "synthetic", status=queue_label_for_count(conn,count),
+                 simulated=True, evidence_type="simulation",
+                 raw={"vehicleCount":count,"action":action})
+    bump_revision(conn)
+
+
+def expire_demo_queue(conn):
+    if conn.execute("DELETE FROM simulated_arrivals WHERE expires_at<=?", (now_ms(),)).rowcount:
+        record_demo_queue(conn, "expired")
+        conn.commit()
+
+
+def current_demo_queue(conn):
+    if not _setting_bool(conn, "demo_queue_enabled", False):
+        return None
+    count = demo_queue_count(conn)
+    row = conn.execute("SELECT value FROM meta WHERE key='demo_queue_at'").fetchone()
+    return {"label":queue_label_for_count(conn,count),"vehicle_count":count,
+            "observed_at":int(row["value"]) if row else now_ms(),
+            "source":"simulation"}
+
+
+def join_demo_queue(conn, student):
+    if not _setting_bool(conn, "demo_queue_enabled", False):
+        raise StateError("Admin must enable congestion simulation first", 409)
+    if not student or student["enrollment_status"] != "active":
+        raise StateError("Active enrollment required",403)
+    today = date.today()
+    start, end = parse_iso_date(student["effective_from"]), parse_iso_date(student["effective_to"])
+    if (start and today < start) or (end and today > end):
+        raise StateError("Enrollment is not currently effective",403)
+    if find_active_visit_for_student(conn,student["id"]):
+        raise StateError("An active parking visit already exists",409)
+    vehicle = conn.execute("""SELECT * FROM vehicles WHERE student_id=? AND revoked=0
+                             AND sticker_expiry>=? ORDER BY sticker_expiry DESC LIMIT 1""",
+                           (student["id"],today.isoformat())).fetchone()
+    if not vehicle:
+        raise StateError("A registered vehicle with a valid sticker is required",403)
+    if find_active_visit_by_plate(conn,vehicle["plate_normalized"]):
+        raise StateError("Vehicle already has an active parking visit",409)
+    t = now_ms()
+    conn.execute("""INSERT INTO simulated_arrivals(student_id,plate,arrived_at,expires_at)
+                    VALUES (?,?,?,?) ON CONFLICT(student_id) DO NOTHING""",
+                 (student["id"],vehicle["plate_normalized"],t,t+DEMO_QUEUE_TTL_MS))
+    record_demo_queue(conn,"arrival")
+    conn.commit()
+
+
 def get_latest_queue(conn: sqlite3.Connection) -> dict | None:
     row = conn.execute(
         "SELECT * FROM queue_observations ORDER BY observed_at DESC LIMIT 1"
@@ -822,7 +889,8 @@ def get_zone_summary(conn: sqlite3.Connection) -> list[dict]:
 
 def build_public_summary(conn: sqlite3.Connection) -> dict:
     bay_counts = compute_bay_counts(conn)
-    queue = get_latest_queue(conn)
+    expire_demo_queue(conn)
+    queue = current_demo_queue(conn) or get_latest_queue(conn)
     queue_stale = _setting_int(conn, "queue_stale_minutes", 45)
     t = now_ms()
     queue_info = None
@@ -832,7 +900,8 @@ def build_public_summary(conn: sqlite3.Connection) -> dict:
             "label": queue["label"],
             "vehicleCount": queue["vehicle_count"],
             "observedAt": queue["observed_at"],
-            "stale": age_min > queue_stale,
+            "stale": False if queue.get("source") == "simulation" else age_min > queue_stale,
+            "source": queue.get("source", "camera_observation"),
         }
     return {
         "facility": _setting(conn, "facility", "OPEN"),
@@ -1505,6 +1574,8 @@ def confirm_entry_crossing(
              "evidenceType": crossing_evidence},
     )
 
+    if conn.execute("DELETE FROM simulated_arrivals WHERE plate=?", (visit["vehicle_plate"],)).rowcount:
+        record_demo_queue(conn, "entered")
     parking = None
     if _setting_bool(conn, "auto_confirm_parking", True) and visit["assigned_bay"]:
         parking = confirm_parking(
@@ -2103,6 +2174,14 @@ def _legacy_log(conn: sqlite3.Connection, limit: int = 1500) -> list[dict]:
         elif event_type == "QUEUE_OBSERVATION":
             log_type, after = "CONGESTION", r["status"] or "OBSERVED"
             note = f"{raw.get('vehicleCount', '')} vehicles observed".strip()
+        elif event_type == "DEMO_QUEUE":
+            log_type, after = "DEMO_CONGESTION", r["status"] or "OBSERVED"
+            actor = "Simulation"
+            note = f"{raw.get('vehicleCount', 0)} waiting · {raw.get('action','')}"
+        elif event_type.startswith("REGISTRY_"):
+            actor = raw.get("actor", "Administrator")
+            after = r["status"] or "updated"
+            note = f"Student {raw.get('studentId','')}"
         elif event_type == "GATE_RAISE":
             log_type, after = "GATE", "RAISE"
         elif event_type == "GATE_LOWER":
@@ -2197,8 +2276,10 @@ def build_legacy_state(conn: sqlite3.Connection, user=None) -> dict:
         if r["last_confirmed_at"]:
             last_bay_at = max(last_bay_at, r["last_confirmed_at"])
 
+    expire_demo_queue(conn)
     initial = _initial_occupied(conn)
-    queue = get_latest_queue(conn)
+    demo_queue = current_demo_queue(conn)
+    queue = demo_queue or get_latest_queue(conn)
     queue_label = queue["label"] if queue else "MODERATE"
     queue_at = queue["observed_at"] if queue else now_ms() - 5 * 60 * 1000
 
@@ -2236,6 +2317,9 @@ def build_legacy_state(conn: sqlite3.Connection, user=None) -> dict:
         "facility": _setting(conn, "facility", "OPEN"),
         "queue": queue_label,
         "queueAt": queue_at,
+        "queueSource": "simulation" if demo_queue else "camera_observation",
+        "queueCount": queue["vehicle_count"] if queue else None,
+        "queueSimulationEnabled": demo_queue is not None,
         "notice": _setting(conn, "notice", ""),
         "lastBayAt": last_bay_at or now_ms() - 2 * 60 * 1000,
         "lastVerifiedAt": last_verified or now_ms() - 30 * 60 * 1000,
@@ -2255,10 +2339,13 @@ def build_legacy_state(conn: sqlite3.Connection, user=None) -> dict:
         keys = (
             "version", "capacity", "registryApproved", "threshold", "staleMinutes",
             "queueStaleMinutes", "bay", "bayCounts", "facility", "queue", "queueAt",
+            "queueSource", "queueCount", "queueSimulationEnabled", "myQueued",
             "notice", "lastBayAt", "lastVerifiedAt", "revision", "myVisit", "myPass",
         )
         student = find_student_by_account(conn, user["id"])
         if student:
+            state["myQueued"] = bool(conn.execute("SELECT 1 FROM simulated_arrivals WHERE student_id=? AND expires_at>?",
+                                                  (student["id"],now_ms())).fetchone())
             visit = find_active_visit_for_student(conn, student["id"])
             if visit:
                 state["myVisit"] = {
@@ -4362,6 +4449,29 @@ class Handler(BaseHTTPRequestHandler):
             if not a:
                 return self.respond(401, {"error": "Sign in required"})
 
+            if path == "/api/admin/demo-queue":
+                if a["role"] != "admin":
+                    return self.respond(403, {"error": "Administrator access required"})
+                enabled = _strict_bool(body.get("enabled"), "enabled")
+                conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('demo_queue_enabled',?)",(enabled,))
+                conn.execute("DELETE FROM simulated_arrivals")
+                record_demo_queue(conn, "enabled" if enabled == "true" else "disabled")
+                conn.commit()
+                return self.respond(200, {"ok":True})
+            if path == "/api/student/demo-queue":
+                if a["role"] != "student":
+                    return self.respond(403, {"error": "Student access required"})
+                student = find_student_by_account(conn,a["id"])
+                expire_demo_queue(conn)
+                if body.get("action") == "join":
+                    join_demo_queue(conn,student)
+                elif body.get("action") == "cancel" and student:
+                    if conn.execute("DELETE FROM simulated_arrivals WHERE student_id=?",(student["id"],)).rowcount:
+                        record_demo_queue(conn,"cancelled")
+                    conn.commit()
+                else:
+                    return self.respond(400, {"error":"Invalid queue action"})
+                return self.respond(200, {"ok":True})
             if path == "/api/admin/correction":
                 if a["role"] != "admin":
                     return self.respond(403, {"error": "Administrator access required"})
