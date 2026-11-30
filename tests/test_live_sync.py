@@ -274,6 +274,96 @@ class ParkPulseAudit(unittest.TestCase):
         self.assertNotIn("openLive('guard')", stage)
         self.assertNotIn("{student:'/student',guard:'/guard'", stage)
 
+    def test_v9_registry_login_and_reset(self):
+        admin = self.admin_token()
+        student = self.student_token()
+        body = {"action":"create","studentId":"202600099","name":"V9 Registry Test",
+                "effectiveFrom":"2026-01-01","plate":"VTT9099","stickerId":"STK-2026-099",
+                "stickerExpiry":"2027-06-30","password":"RegistryDemo#26",
+                "passwordConfirmation":"incorrect"}
+        self.assertEqual(self.api("/api/admin/students","POST",body,student)[0],403)
+        self.assertEqual(self.api("/api/admin/students","POST",body,admin)[0],400)
+        self.assertEqual(self.db_count("SELECT COUNT(*) c FROM students WHERE student_id='202600099'"),0)
+        body["passwordConfirmation"] = body["password"]
+        status, result = self.api("/api/admin/students","POST",body,admin)
+        self.assertEqual(status,201,result)
+        record = result["studentId"]
+        token = self.login("202600099",body["password"],"student")
+        self.assertEqual(self.counts(self.state(token)),(20,14))
+        self.assertEqual(self.api("/api/admin/students","POST",body,admin)[0],409)
+        with server.LOCK:
+            row = server.get_db().execute("SELECT * FROM accounts WHERE username='202600099'").fetchone()
+            self.assertNotEqual(row["password_hash"],body["password"])
+            self.assertTrue(server.check_password(body["password"],row["password_hash"]))
+        change = {"action":"password","id":record,"password":"RegistryNew#26","passwordConfirmation":"RegistryNew#26"}
+        self.assertEqual(self.api("/api/admin/students","POST",change,admin)[0],200)
+        self.assertEqual(self.api("/api/state",token=token)[0],401)
+        token = self.login("202600099","RegistryNew#26","student")
+        status_body = {"action":"account-status","id":record,"active":False}
+        self.assertEqual(self.api("/api/admin/students","POST",status_body,admin)[0],200)
+        self.assertEqual(self.api("/api/state",token=token)[0],401)
+        status_body["active"] = True
+        self.assertEqual(self.api("/api/admin/students","POST",status_body,admin)[0],200)
+        token = self.login("202600099","RegistryNew#26","student")
+        auth = self.authorize("VTT9099")
+        self.assertTrue(auth["ok"],auth)
+        self.assertEqual(self.api("/api/gate/ack","POST",{"commandId":auth["gate_command"]["id"]})[0],200)
+        self.assertTrue(self.cross(auth,"inward")[1]["ok"])
+        self.assertEqual(self.state(token)["state"]["myVisit"]["plate"],"VTT9099")
+        exit_auth = self.authorize("VTT9099",lane="exit")
+        self.assertTrue(exit_auth["ok"],exit_auth)
+        self.assertEqual(self.api("/api/gate/ack","POST",{"commandId":exit_auth["gate_command"]["id"]})[0],200)
+        self.assertTrue(self.cross(exit_auth,"outward")[1]["ok"])
+        self.assertIsNone(self.state(token)["state"]["myVisit"])
+        self.assertEqual(self.counts(self.state(token)),(20,14))
+        self.assertEqual(self.api("/api/admin/students","POST",{"action":"update","id":record,"revoked":True},admin)[0],200)
+        self.assertEqual(self.authorize("VTT9099")["reason"],"STICKER_REVOKED")
+        self.assertNotIn("RegistryNew#26",json.dumps(self.state(admin)))
+        with server.LOCK:
+            conn = server.get_db()
+            conn.execute("DELETE FROM sessions WHERE account_id=(SELECT account_id FROM students WHERE id=?)",(record,))
+            conn.commit()
+        # Transaction records are retained until normal test reset.
+
+    def test_v9_shared_demo_queue(self):
+        admin = self.admin_token()
+        tokens = [self.student_token(),
+                  self.login("202600002","DemoAna#2026","student"),
+                  self.login("202600003","DemoBen#2026","student"),
+                  self.login("202600004","DemoCarlo#2026","student")]
+        mode = "/api/admin/demo-queue"
+        path = "/api/student/demo-queue"
+        self.assertEqual(self.api(path,"POST",{"action":"join"},tokens[0])[0],409)
+        self.assertEqual(self.api(mode,"POST",{"enabled":True},tokens[0])[0],403)
+        self.assertEqual(self.api(mode,"POST",{"enabled":True},admin)[0],200)
+        for i,token in enumerate(tokens):
+            self.assertEqual(self.api(path,"POST",{"action":"join"},token)[0],200)
+            state = self.state(admin)["state"]
+            self.assertEqual(state["queueCount"],i+1)
+            self.assertEqual(state["queue"],["LOW","MODERATE","MODERATE","HEAVY"][i])
+            self.assertEqual(state["queueSource"],"simulation")
+            self.assertTrue(self.state(token)["state"]["myQueued"])
+        revision = self.state(admin)["revision"]
+        self.assertEqual(self.api(path,"POST",{"action":"join"},tokens[0])[0],200)
+        self.assertEqual(self.state(admin)["revision"],revision)
+        self.assertEqual(self.counts(self.state(admin)),(20,14))
+        auth = self.authorize("ABC1234")
+        self.assertTrue(auth["ok"])
+        self.assertEqual(self.api("/api/gate/ack","POST",{"commandId":auth["gate_command"]["id"]})[0],200)
+        self.assertTrue(self.cross(auth,"inward")[1]["ok"])
+        self.assertFalse(self.state(tokens[0])["state"]["myQueued"])
+        self.assertEqual(self.state(admin)["state"]["queueCount"],3)
+        self.assertEqual(self.api(path,"POST",{"action":"cancel"},tokens[1])[0],200)
+        self.assertEqual(self.state(admin)["state"]["queueCount"],2)
+        with server.LOCK:
+            conn = server.get_db()
+            conn.execute("UPDATE simulated_arrivals SET expires_at=0")
+            conn.commit()
+        self.assertEqual(self.state(admin)["state"]["queueCount"],0)
+        self.assertEqual(self.api(mode,"POST",{"enabled":False},admin)[0],200)
+        self.assertEqual(self.state(admin)["state"]["queueSource"],"camera_observation")
+        self.assertEqual(self.counts(self.state(admin)),(21,13))
+
     def test_student_view_and_no_student_writes(self):
         student = self.student_token()
         document = self.state(student)

@@ -296,6 +296,13 @@ CREATE TABLE IF NOT EXISTS queue_observations (
 );
 CREATE INDEX IF NOT EXISTS idx_queue_obs_time ON queue_observations(observed_at);
 
+-- V9 demonstration queue: separate from actual camera observations.
+CREATE TABLE IF NOT EXISTS simulated_arrivals (
+    student_id TEXT PRIMARY KEY REFERENCES students(id),
+    plate TEXT NOT NULL UNIQUE,
+    arrived_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+);
 -- ── Opening inventory ────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS opening_inventory (
     bay_id          TEXT PRIMARY KEY REFERENCES bays(bay_id),
@@ -602,6 +609,7 @@ def seed_default_settings(conn: sqlite3.Connection):
         "notice": "",
         "queue_bands": json.dumps({"LOW": [0, 1], "MODERATE": [2, 3], "HEAVY": [4, 999]}),
         "queue_dwell_ms": "3000",
+        "demo_queue_enabled": "false",
         "hold_timeout_seconds": "300",
         "pass_ttl_seconds": "300",
         "authorization_ttl_seconds": "180",

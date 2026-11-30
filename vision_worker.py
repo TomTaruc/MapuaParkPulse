@@ -38,6 +38,8 @@ Requires: requirements-vision.txt (ultralytics, opencv-python, easyocr, numpy).
 from __future__ import annotations
 
 import argparse
+import importlib
+import importlib.util
 import collections
 import json
 import math
@@ -68,28 +70,39 @@ except ImportError:
 
 HAS_VISION = cv2 is not None and np is not None
 
-try:
-    from ultralytics import YOLO
-    HAS_YOLO = True
-except ImportError:
-    # Keep the symbol patchable so deterministic tests can inject a stub model
-    # without requiring the optional package in CI.
+# The managed paper-plate camera never needs YOLO. Defer the heavy OCR
+# import to the existing OCR thread so capture can publish preview frames.
+_DEFER_PAPER_MODELS = __name__ == "__main__" and "--paper-plate" in sys.argv
+if _DEFER_PAPER_MODELS:
     YOLO = None
     HAS_YOLO = False
-
-try:
-    import easyocr
-    HAS_OCR = True
-except ImportError:
     easyocr = None
-    HAS_OCR = False
-
-try:
-    import torch
-    HAS_TORCH = True
-except ImportError:
+    HAS_OCR = importlib.util.find_spec("easyocr") is not None
     torch = None
     HAS_TORCH = False
+else:
+    try:
+        from ultralytics import YOLO
+        HAS_YOLO = True
+    except ImportError:
+        # Keep the symbol patchable so deterministic tests can inject a stub model
+        # without requiring the optional package in CI.
+        YOLO = None
+        HAS_YOLO = False
+
+    try:
+        import easyocr
+        HAS_OCR = True
+    except ImportError:
+        easyocr = None
+        HAS_OCR = False
+
+    try:
+        import torch
+        HAS_TORCH = True
+    except ImportError:
+        torch = None
+        HAS_TORCH = False
 
 
 ROOT = Path(__file__).resolve().parent
@@ -538,8 +551,12 @@ class VisionPipeline:
         """Initialize EasyOCR at most once per pipeline/worker lifecycle."""
         with self._reader_lock:
             if self._ocr_reader is None and not self._ocr_reader_failed and HAS_OCR:
-                self._configure_ocr_threads()
                 try:
+                    global easyocr, torch
+                    if _DEFER_PAPER_MODELS and easyocr is None:
+                        easyocr = importlib.import_module("easyocr")
+                        torch = sys.modules.get("torch")
+                    self._configure_ocr_threads()
                     self._ocr_reader = easyocr.Reader(["en"], gpu=False)
                 except Exception as error:
                     # A failed load is terminal for this worker: never retry per
@@ -685,7 +702,7 @@ class VisionPipeline:
             return full
         return x1, y1, x2, y2
 
-    def _prepare_plate_image(self, crop):
+    def _prepare_plate_image(self, crop, passes=None):
         """Contrast-enhance, resize sensibly and threshold a plate crop.
 
         V7 defaults to a single efficient Otsu pass and a moderate upscale. The
@@ -713,7 +730,8 @@ class VisionPipeline:
         )
         _, otsu = cv2.threshold(upscaled, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
         adaptive = otsu
-        if self.paper_ocr_passes in ("both", "adaptive"):
+        passes = passes or self.paper_ocr_passes
+        if passes in ("both", "adaptive"):
             try:
                 adaptive = cv2.adaptiveThreshold(
                     upscaled, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
@@ -721,9 +739,9 @@ class VisionPipeline:
                 )
             except cv2.error:
                 adaptive = otsu
-        if self.paper_ocr_passes == "adaptive":
+        if passes == "adaptive":
             return (adaptive,)
-        if self.paper_ocr_passes == "otsu":
+        if passes == "otsu":
             return (otsu,)
         return otsu, adaptive
 
@@ -837,6 +855,19 @@ class VisionPipeline:
         for image in self._prepare_plate_image(crop):
             readings.extend(self._ocr_readings(image))
         result = self._select_plate_reading(readings)
+        # A second independent image preprocessing pass is useful only for
+        # a plate-shaped but nonstandard read. Never substitute characters
+        # or look up a similar registered plate. Repeated frame confirmation
+        # remains mandatory for the resulting exact OCR text.
+        if (self.paper_ocr_passes == "otsu" and result is not None
+                and not re.fullmatch(r"[A-Z]{3}[0-9]{4}", result.plate)):
+            alternate = self._select_plate_reading([
+                reading for image in self._prepare_plate_image(crop, "adaptive")
+                for reading in self._ocr_readings(image)
+            ])
+            if (alternate is not None and re.fullmatch(r"[A-Z]{3}[0-9]{4}", alternate.plate)
+                    and alternate.confidence >= result.confidence):
+                result = alternate
         if result is None:
             return []
         result.bbox = (x1, y1, x2, y2)
@@ -1257,7 +1288,7 @@ class VisionPipeline:
             return None
         if source.startswith("webcam:"):
             try:
-                capture = cv2.VideoCapture(int(source.split(":", 1)[1]))
+                capture = self._open_webcam(int(source.split(":", 1)[1]))
             except ValueError:
                 return None
         elif source.startswith("clip:"):
@@ -1266,11 +1297,24 @@ class VisionPipeline:
             capture = cv2.VideoCapture(source)
         else:
             try:
-                capture = cv2.VideoCapture(int(source))
+                capture = self._open_webcam(int(source))
             except ValueError:
                 return None
         self._configure_capture(capture)
         return capture
+
+    def _open_webcam(self, index: int):
+        """Prefer DirectShow on Windows; retain default backend as fallback."""
+        if sys.platform == "win32" and hasattr(cv2, "CAP_DSHOW"):
+            capture = None
+            try:
+                capture = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+                if capture.isOpened():
+                    return capture
+            except Exception as error:
+                print(f"[VISION] DirectShow unavailable: {error}", file=sys.stderr)
+            self._release_capture(capture)
+        return cv2.VideoCapture(index)
 
     def _configure_capture(self, capture) -> None:
         """Bound capture resolution for CPU OCR without changing OCR semantics."""
@@ -1590,6 +1634,9 @@ class VisionPipeline:
             self._set_status("loading_models", "Loading OCR models")
             if not self.no_ocr_warmup:
                 self._get_ocr_reader()
+                if self._ocr_error:
+                    self._set_status("recognition_error", self._ocr_error, error=self._ocr_error)
+                    return
             # Signal readiness before the status write so a fast capture loop
             # can start pumping the GUI preview without waiting on file I/O.
             self._ocr_ready_event.set()

@@ -446,3 +446,16 @@ close the laptop with the camera open. Close browser tabs afterward. No physical
 gate, barrier or university account is affected.
 
 Created by Group TTLDLR: Taruc, Tan, Laguador, Dalog, Lozano, Ruanes — IE103-2-AC2.
+
+
+## V9 demonstration refinements
+
+- Keep your existing SQLite database and local camera keys; do not reset or reseed just to upgrade.
+- On Windows, the managed webcam prefers DirectShow automatically and falls back to the default backend if opening fails. The paper mode defers heavyweight OCR imports until its recognition thread starts. Actual startup and OCR latency depend on the device; use the Gate diagnostics and retest accuracy on your laptop.
+- Admin → Registry: add a student with an initial password and matching confirmation (8–128 characters). The student ID is the username. Existing registry-only records can use Create login. Reset password revokes existing sessions. Disable login affects portal access; enrollment and sticker validity remain the separate gate authorization rules.
+- Gate: authorize via actual OCR; the simulated barrier opens and the kiosk waits five seconds after acknowledgement before confirming simulated crossing. Voice announcements are optional; use Test voice once to permit browser audio if required. Speech uses available browser/OS voices and never changes authorization.
+- Congestion: Admin → Congestion → Start congestion simulation. Each signed-in student selects Simulate arrival on their own Student page. Waiting counts are shared, not extra parking allocations. One waiting record per student/plate, removed by confirmed entrance, cancellation, expiry (15 minutes) or stopping the simulation. The normal camera-observation stream remains separate; ending simulation restores its display. Four vehicles are needed for the default Heavy threshold.
+- Multi-laptop demonstration on a trusted private network only: run the server with `python server.py --host 0.0.0.0 --port 3000`, then open `http://<host-LAN-IP>:3000/student` on the other laptops. Use the host's local Gate page for webcam controls. Do not expose this classroom HTTP demo to the public internet or use real university passwords. Return to the default loopback binding after the demo.
+- Reports omit unmeasured sustainability outcomes. Historical occupied-space charts use recorded V9 occupancy snapshots; old events without a trustworthy snapshot are not represented as historical measurements.
+
+Physical acceptance still requires a local Windows webcam, spoken audio, a multi-laptop session and a visual check at the presentation screen resolution. No physical barrier, crossing or bay sensor is claimed.

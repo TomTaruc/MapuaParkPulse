@@ -1607,6 +1607,41 @@ class VisionWorkerV6Audit(unittest.TestCase):
         self.assertEqual(failing.call_count, 1)
         self.assertIn("EasyOCR could not be loaded", stderr.getvalue())
 
+    def test_v9_directshow_preference_and_fallback(self):
+        pipeline = self.new_pipeline()
+        good = FakeCapture(opened=True)
+        unavailable = FakeCapture(opened=False)
+        fake = types.SimpleNamespace(CAP_DSHOW=700, VideoCapture=Mock(return_value=good))
+        with patch.object(vision_worker.sys,"platform","win32"), patch.object(vision_worker,"cv2",fake):
+            self.assertIs(pipeline._open_webcam(0),good)
+            fake.VideoCapture.assert_called_once_with(0,700)
+            fake.VideoCapture.reset_mock()
+            fake.VideoCapture.side_effect = [unavailable,good]
+            self.assertIs(pipeline._open_webcam(1),good)
+            self.assertTrue(unavailable.released)
+            self.assertEqual([c.args for c in fake.VideoCapture.call_args_list],[(1,700),(1,)])
+        fake.VideoCapture.reset_mock(side_effect=True)
+        fake.VideoCapture.return_value = good
+        with patch.object(vision_worker.sys,"platform","linux"), patch.object(vision_worker,"cv2",fake):
+            self.assertIs(pipeline._open_webcam(0),good)
+            fake.VideoCapture.assert_called_once_with(0)
+
+    def test_v9_ocr_retry_uses_real_second_read_not_registry_guess(self):
+        pipeline = self.new_pipeline(paper_confirm_frames=2)
+        reads = iter([[([], "BCD99OO", .9)],[([], "BCD9900", .95)],
+                      [([], "BCD99OO", .9)],[([], "BCD9900", .95)]])
+        reader = FakeOCRReader(lambda image: next(reads))
+        pipeline._ocr_reader = reader
+        self.assertEqual(pipeline.process_paper_frame(self.make_frame()),[])
+        result = pipeline.process_paper_frame(self.make_frame())
+        self.assertEqual(len(result),1)
+        self.assertEqual(result[0].plate,"BCD9900")
+        self.assertEqual(len(reader.calls),4)
+        unchanged = self.new_pipeline(paper_confirm_frames=1)
+        unchanged._ocr_reader = FakeOCRReader([([], "BCD99OO", .9)])
+        result = unchanged.process_paper_frame(self.make_frame())
+        self.assertEqual(result[0].plate,"BCD99OO")
+
     def test_paper_passes_and_default_confidence_semantics(self):
         frame = self.make_frame()
         default = self.new_pipeline()

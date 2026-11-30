@@ -151,6 +151,15 @@ def password_hash(password: str) -> str:
     return salt.hex() + ":" + hashed.hex()
 
 
+def validated_student_password(body):
+    password = body.get("password")
+    if not isinstance(password, str) or not 8 <= len(password) <= 128:
+        raise StateError("Password must contain 8–128 characters")
+    if password != body.get("passwordConfirmation"):
+        raise StateError("Passwords do not match")
+    return password_hash(password)
+
+
 def check_password(password: str, stored: str) -> bool:
     try:
         salt_hex, hash_hex = stored.split(":")
@@ -779,6 +788,73 @@ def compute_advisory(conn: sqlite3.Connection, bay_counts: dict) -> str:
     return "AVAILABLE"
 
 
+DEMO_QUEUE_TTL_MS = 15 * 60 * 1000
+
+
+def queue_label_for_count(conn, count):
+    bands = json.loads(_parse_queue_bands(_setting(conn, "queue_bands",
+                       '{"LOW":[0,1],"MODERATE":[2,3],"HEAVY":[4,999]}')))
+    return next((label for label, (low, high) in bands.items()
+                 if low <= count <= high), "HEAVY")
+
+
+def demo_queue_count(conn):
+    return conn.execute("SELECT COUNT(*) AS n FROM simulated_arrivals WHERE expires_at>?",
+                        (now_ms(),)).fetchone()["n"]
+
+
+def record_demo_queue(conn, action):
+    count = demo_queue_count(conn)
+    t = now_ms()
+    conn.execute("INSERT OR REPLACE INTO meta (key,value) VALUES ('demo_queue_at',?)", (str(t),))
+    record_event(conn, "DEMO_QUEUE", "synthetic", status=queue_label_for_count(conn,count),
+                 simulated=True, evidence_type="simulation",
+                 raw={"vehicleCount":count,"action":action})
+    bump_revision(conn)
+
+
+def expire_demo_queue(conn):
+    if conn.execute("DELETE FROM simulated_arrivals WHERE expires_at<=?", (now_ms(),)).rowcount:
+        record_demo_queue(conn, "expired")
+        conn.commit()
+
+
+def current_demo_queue(conn):
+    if not _setting_bool(conn, "demo_queue_enabled", False):
+        return None
+    count = demo_queue_count(conn)
+    row = conn.execute("SELECT value FROM meta WHERE key='demo_queue_at'").fetchone()
+    return {"label":queue_label_for_count(conn,count),"vehicle_count":count,
+            "observed_at":int(row["value"]) if row else now_ms(),
+            "source":"simulation"}
+
+
+def join_demo_queue(conn, student):
+    if not _setting_bool(conn, "demo_queue_enabled", False):
+        raise StateError("Admin must enable congestion simulation first", 409)
+    if not student or student["enrollment_status"] != "active":
+        raise StateError("Active enrollment required",403)
+    today = date.today()
+    start, end = parse_iso_date(student["effective_from"]), parse_iso_date(student["effective_to"])
+    if (start and today < start) or (end and today > end):
+        raise StateError("Enrollment is not currently effective",403)
+    if find_active_visit_for_student(conn,student["id"]):
+        raise StateError("An active parking visit already exists",409)
+    vehicle = conn.execute("""SELECT * FROM vehicles WHERE student_id=? AND revoked=0
+                             AND sticker_expiry>=? ORDER BY sticker_expiry DESC LIMIT 1""",
+                           (student["id"],today.isoformat())).fetchone()
+    if not vehicle:
+        raise StateError("A registered vehicle with a valid sticker is required",403)
+    if find_active_visit_by_plate(conn,vehicle["plate_normalized"]):
+        raise StateError("Vehicle already has an active parking visit",409)
+    t = now_ms()
+    if conn.execute("""INSERT INTO simulated_arrivals(student_id,plate,arrived_at,expires_at)
+                    VALUES (?,?,?,?) ON CONFLICT(student_id) DO NOTHING""",
+                 (student["id"],vehicle["plate_normalized"],t,t+DEMO_QUEUE_TTL_MS)).rowcount:
+        record_demo_queue(conn,"arrival")
+    conn.commit()
+
+
 def get_latest_queue(conn: sqlite3.Connection) -> dict | None:
     row = conn.execute(
         "SELECT * FROM queue_observations ORDER BY observed_at DESC LIMIT 1"
@@ -813,7 +889,8 @@ def get_zone_summary(conn: sqlite3.Connection) -> list[dict]:
 
 def build_public_summary(conn: sqlite3.Connection) -> dict:
     bay_counts = compute_bay_counts(conn)
-    queue = get_latest_queue(conn)
+    expire_demo_queue(conn)
+    queue = current_demo_queue(conn) or get_latest_queue(conn)
     queue_stale = _setting_int(conn, "queue_stale_minutes", 45)
     t = now_ms()
     queue_info = None
@@ -823,7 +900,8 @@ def build_public_summary(conn: sqlite3.Connection) -> dict:
             "label": queue["label"],
             "vehicleCount": queue["vehicle_count"],
             "observedAt": queue["observed_at"],
-            "stale": age_min > queue_stale,
+            "stale": False if queue.get("source") == "simulation" else age_min > queue_stale,
+            "source": queue.get("source", "camera_observation"),
         }
     return {
         "facility": _setting(conn, "facility", "OPEN"),
@@ -991,6 +1069,9 @@ def record_event(
         source_mode = "test"
     t = now_ms()
     event_id = new_id()
+    raw = dict(raw or {})
+    if event_type in ("PARKING_CONFIRMED", "BAY_RELEASED", "BAY_VACANCY", "BAY_OBSERVATION"):
+        raw["confirmedOccupiedAfter"] = compute_bay_counts(conn)["confirmedOccupied"]
     try:
         conn.execute(
             """INSERT INTO events
@@ -1496,6 +1577,8 @@ def confirm_entry_crossing(
              "evidenceType": crossing_evidence},
     )
 
+    if conn.execute("DELETE FROM simulated_arrivals WHERE plate=?", (visit["vehicle_plate"],)).rowcount:
+        record_demo_queue(conn, "entered")
     parking = None
     if _setting_bool(conn, "auto_confirm_parking", True) and visit["assigned_bay"]:
         parking = confirm_parking(
@@ -2094,6 +2177,14 @@ def _legacy_log(conn: sqlite3.Connection, limit: int = 1500) -> list[dict]:
         elif event_type == "QUEUE_OBSERVATION":
             log_type, after = "CONGESTION", r["status"] or "OBSERVED"
             note = f"{raw.get('vehicleCount', '')} vehicles observed".strip()
+        elif event_type == "DEMO_QUEUE":
+            log_type, after = "DEMO_CONGESTION", r["status"] or "OBSERVED"
+            actor = "Simulation"
+            note = f"{raw.get('vehicleCount', 0)} waiting · {raw.get('action','')}"
+        elif event_type.startswith("REGISTRY_"):
+            actor = raw.get("actor", "Administrator")
+            after = r["status"] or "updated"
+            note = f"Student {raw.get('studentId','')}"
         elif event_type == "GATE_RAISE":
             log_type, after = "GATE", "RAISE"
         elif event_type == "GATE_LOWER":
@@ -2114,6 +2205,7 @@ def _legacy_log(conn: sqlite3.Connection, limit: int = 1500) -> list[dict]:
             "actor": actor,
             "note": note,
             "countAfter": count_after,
+            "confirmedOccupiedAfter": raw.get("confirmedOccupiedAfter"),
             "observationAt": r["observed_at"],
             "visitId": r["visit_id"],
         })
@@ -2188,8 +2280,10 @@ def build_legacy_state(conn: sqlite3.Connection, user=None) -> dict:
         if r["last_confirmed_at"]:
             last_bay_at = max(last_bay_at, r["last_confirmed_at"])
 
+    expire_demo_queue(conn)
     initial = _initial_occupied(conn)
-    queue = get_latest_queue(conn)
+    demo_queue = current_demo_queue(conn)
+    queue = demo_queue or get_latest_queue(conn)
     queue_label = queue["label"] if queue else "MODERATE"
     queue_at = queue["observed_at"] if queue else now_ms() - 5 * 60 * 1000
 
@@ -2227,6 +2321,9 @@ def build_legacy_state(conn: sqlite3.Connection, user=None) -> dict:
         "facility": _setting(conn, "facility", "OPEN"),
         "queue": queue_label,
         "queueAt": queue_at,
+        "queueSource": "simulation" if demo_queue else "camera_observation",
+        "queueCount": queue["vehicle_count"] if queue else None,
+        "queueSimulationEnabled": demo_queue is not None,
         "notice": _setting(conn, "notice", ""),
         "lastBayAt": last_bay_at or now_ms() - 2 * 60 * 1000,
         "lastVerifiedAt": last_verified or now_ms() - 30 * 60 * 1000,
@@ -2246,10 +2343,13 @@ def build_legacy_state(conn: sqlite3.Connection, user=None) -> dict:
         keys = (
             "version", "capacity", "registryApproved", "threshold", "staleMinutes",
             "queueStaleMinutes", "bay", "bayCounts", "facility", "queue", "queueAt",
+            "queueSource", "queueCount", "queueSimulationEnabled", "myQueued",
             "notice", "lastBayAt", "lastVerifiedAt", "revision", "myVisit", "myPass",
         )
         student = find_student_by_account(conn, user["id"])
         if student:
+            state["myQueued"] = bool(conn.execute("SELECT 1 FROM simulated_arrivals WHERE student_id=? AND expires_at>?",
+                                                  (student["id"],now_ms())).fetchone())
             visit = find_active_visit_for_student(conn, student["id"])
             if visit:
                 state["myVisit"] = {
@@ -3449,6 +3549,11 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         query = parse_qs(urlsplit(self.path).query)
 
+        # Gate state includes private plate/visit details; only the local
+        # kiosk may read them. LAN Student clients use authenticated state.
+        if path.startswith("/api/gate/"):
+            self.require_local_demo(path)
+
         # Static pages
         if path in ("/", "/portal", "/portal.html"):
             return self.serve_file(ROOT / "portal.html")
@@ -3668,8 +3773,10 @@ class Handler(BaseHTTPRequestHandler):
                 rows = conn.execute(
                     """SELECT s.*, v.plate_normalized, v.sticker_id,
                               v.sticker_issued, v.sticker_expiry, v.revoked,
-                              CASE WHEN s.account_id IS NULL THEN 0 ELSE 1 END AS account_linked
+                              CASE WHEN s.account_id IS NULL THEN 0 ELSE 1 END AS account_linked,
+                              a.active AS account_active
                        FROM students s LEFT JOIN vehicles v ON s.id = v.student_id
+                       LEFT JOIN accounts a ON a.id=s.account_id
                        ORDER BY s.student_id"""
                 ).fetchall()
                 return self.respond(200, {"students": [dict(r) for r in rows]})
@@ -4351,6 +4458,31 @@ class Handler(BaseHTTPRequestHandler):
             if not a:
                 return self.respond(401, {"error": "Sign in required"})
 
+            if path == "/api/admin/demo-queue":
+                if a["role"] != "admin":
+                    return self.respond(403, {"error": "Administrator access required"})
+                enabled = _strict_bool(body.get("enabled"), "enabled")
+                if _setting_bool(conn, "demo_queue_enabled", False) == (enabled == "true"):
+                    return self.respond(200, {"ok":True})
+                conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('demo_queue_enabled',?)",(enabled,))
+                conn.execute("DELETE FROM simulated_arrivals")
+                record_demo_queue(conn, "enabled" if enabled == "true" else "disabled")
+                conn.commit()
+                return self.respond(200, {"ok":True})
+            if path == "/api/student/demo-queue":
+                if a["role"] != "student":
+                    return self.respond(403, {"error": "Student access required"})
+                student = find_student_by_account(conn,a["id"])
+                expire_demo_queue(conn)
+                if body.get("action") == "join":
+                    join_demo_queue(conn,student)
+                elif body.get("action") == "cancel" and student:
+                    if conn.execute("DELETE FROM simulated_arrivals WHERE student_id=?",(student["id"],)).rowcount:
+                        record_demo_queue(conn,"cancelled")
+                    conn.commit()
+                else:
+                    return self.respond(400, {"error":"Invalid queue action"})
+                return self.respond(200, {"ok":True})
             if path == "/api/admin/correction":
                 if a["role"] != "admin":
                     return self.respond(403, {"error": "Administrator access required"})
@@ -4634,12 +4766,25 @@ class Handler(BaseHTTPRequestHandler):
                                 })
                         t = now_ms()
                         student_id = new_id()
+                        account_id = None
+                        # Legacy registry-only clients remain supported; the V9 UI
+                        # always supplies the two password fields.
+                        if "password" in body or "passwordConfirmation" in body:
+                            digest = validated_student_password(body)
+                            if conn.execute("SELECT 1 FROM accounts WHERE username=? COLLATE NOCASE", (sid,)).fetchone():
+                                return self.respond(409, {"error": "Username already exists"})
+                            account_id = new_id()
+                            conn.execute(
+                                """INSERT INTO accounts (id,username,name,role,password_hash,active,created_at,updated_at)
+                                   VALUES (?,?,?,'student',?,1,?,?)""",
+                                (account_id, sid, name, digest, t, t),
+                            )
                         conn.execute(
                             """INSERT INTO students
-                               (id, student_id, name, enrollment_status, effective_from,
+                               (id, student_id, account_id, name, enrollment_status, effective_from,
                                 effective_to, created_at, updated_at)
-                               VALUES (?, ?, ?, 'active', ?, ?, ?, ?)""",
-                            (student_id, sid, name, effective_from, effective_to, t, t),
+                               VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?)""",
+                            (student_id, sid, account_id, name, effective_from, effective_to, t, t),
                         )
                         if plate:
                             conn.execute(
@@ -4649,9 +4794,41 @@ class Handler(BaseHTTPRequestHandler):
                                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                                 (new_id(), student_id, plate, sticker, issued, expiry, t, t),
                             )
+                        record_event(conn, "REGISTRY_CREATED", "manual", status="created",
+                                     raw={"studentId": sid, "actor": a["username"], "accountLinked": bool(account_id)})
                         bump_revision(conn)
                         conn.commit()
                         return self.respond(201, {"ok": True, "studentId": student_id})
+                    if action in ("password", "account-status"):
+                        student = conn.execute("SELECT * FROM students WHERE id=?", (body.get("id"),)).fetchone()
+                        if not student:
+                            return self.respond(404, {"error": "Student record not found"})
+                        account_id = student["account_id"]
+                        t = now_ms()
+                        if action == "password":
+                            digest = validated_student_password(body)
+                            if account_id:
+                                conn.execute("UPDATE accounts SET password_hash=?, updated_at=? WHERE id=? AND role='student'",
+                                             (digest, t, account_id))
+                            else:
+                                account_id = new_id()
+                                conn.execute("""INSERT INTO accounts (id,username,name,role,password_hash,active,created_at,updated_at)
+                                                VALUES (?,?,?,'student',?,1,?,?)""",
+                                             (account_id, student["student_id"], student["name"], digest, t, t))
+                                conn.execute("UPDATE students SET account_id=?, updated_at=? WHERE id=?",
+                                             (account_id, t, student["id"]))
+                        else:
+                            if not account_id:
+                                return self.respond(400, {"error": "Create a login account first"})
+                            active = int(_strict_bool(body.get("active"), "active") == "true")
+                            conn.execute("UPDATE accounts SET active=?, updated_at=? WHERE id=? AND role='student'",
+                                         (active, t, account_id))
+                        conn.execute("DELETE FROM sessions WHERE account_id=?", (account_id,))
+                        record_event(conn, "REGISTRY_ACCOUNT", "manual", status=action,
+                                     raw={"studentId": student["student_id"], "actor": a["username"]})
+                        bump_revision(conn)
+                        conn.commit()
+                        return self.respond(200, {"ok": True})
                     if action == "update":
                         record_id = body.get("id")
                         if not record_id:
@@ -4775,11 +4952,17 @@ class Handler(BaseHTTPRequestHandler):
                                      vehicle_updates.get("revoked", 0), t, t),
                                 )
                         if updates or vehicle_supplied:
+                            if "name" in updates and existing["account_id"]:
+                                conn.execute("UPDATE accounts SET name=?, updated_at=? WHERE id=?",
+                                             (updates["name"], now_ms(), existing["account_id"]))
+                            record_event(conn, "REGISTRY_UPDATED", "manual", status="updated",
+                                         raw={"studentId": existing["student_id"], "actor": a["username"]})
                             bump_revision(conn)
                             conn.commit()
                         return self.respond(200, {"ok": True})
                     return self.respond(400, {"error": "Unknown student action"})
                 except StateError as exc:
+                    conn.rollback()
                     return self.respond(exc.status, {"error": str(exc)})
 
             if path == "/api/admin/cameras":
@@ -4947,8 +5130,9 @@ def _reset_demo(conn: sqlite3.Connection):
     for table in ("gate_authorization_events", "gate_commands",
                   "gate_authorizations", "events", "corrections",
                   "flags", "visits", "gate_passes", "queue_observations",
-                  "opening_inventory"):
+                  "opening_inventory", "simulated_arrivals"):
         conn.execute(f"DELETE FROM {table}")
+    conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('demo_queue_enabled','false')")
 
     for i in range(1, 35):
         bay_id = f"S-{i:02d}"

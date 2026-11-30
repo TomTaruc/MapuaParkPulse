@@ -435,6 +435,8 @@ async function main() {
     await admin.locator("#newStudentName").fill("Registry Test");
     await admin.locator("#newPlate").fill("TST1234");
     await admin.locator("#newSticker").fill("STK-2026-011");
+    await admin.locator("#newStudentPassword").fill("DemoRegistry#26");
+    await admin.locator("#newStudentPasswordConfirm").fill("DemoRegistry#26");
     await admin.locator('[data-action="create-student"]').click();
     await admin.waitForFunction(() => [...document.querySelectorAll("#app table tbody tr")].some(row => row.textContent.includes("202600011")), null, { timeout: 15000 });
     assert.equal(await admin.locator("#unsavedBadge").count(), 0, "Saving must clear unsaved state");
@@ -905,8 +907,16 @@ async function main() {
     // on an already-open kiosk: no manual plate entry and no second approval.
     const liveRun = Date.now();
     const live = await openPage(context, "gate-live@1280x850");
+    await live.addInitScript(() => {
+      window.v9Spoken = [];
+      Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+        cancel(){}, speak(utterance){ window.v9Spoken.push(utterance.text); }
+      }});
+      window.SpeechSynthesisUtterance = class { constructor(text){this.text=text;} };
+    });
     await live.goto(base + "/gate", { waitUntil: "domcontentloaded" });
     await live.locator("#ackBtn").waitFor({ timeout: 15000 });
+    const entryStart = Date.now();
     const entryEvent = await sendCameraEvent(
       "DEF5678", "entrance", "browser-live-entry-" + liveRun
     );
@@ -918,6 +928,10 @@ async function main() {
         status.includes("Recognition evidence remains live OCR") &&
         result.includes("DEF5678");
     }, null, { timeout: 20000 });
+    assert(Date.now() - entryStart >= 4900, "V9 live crossing must wait five seconds");
+    const spokenEntry = await live.evaluate(() => window.v9Spoken.filter(x => x.includes("Please proceed to parking slot")));
+    assert.equal(spokenEntry.length, 1, "Entry announcement should be spoken exactly once");
+    assert.match(spokenEntry[0], /S \d{2}/, "Entry announcement must include the assigned slot");
     assert((await live.locator("#result").innerText()).includes("Assigned slot"),
       "Live authorization must auto-assign a parking bay");
     assert.equal(await live.locator("#autoCamera").innerText(), "webcam", "Camera/source must show the live source");
@@ -1163,7 +1177,7 @@ async function main() {
     const countCross = route => { crossCalls += 1; return route.continue(); };
     await fallback.route("**/api/gate/cross", countCross);
     await fallback.locator("#crossBtn").click();
-    await fallback.waitForFunction(() => document.querySelector("#crossStatus")?.textContent.includes("Simulated crossing in 3 seconds"), null, { timeout: 5000 });
+    await fallback.waitForFunction(() => document.querySelector("#crossStatus")?.textContent.includes("Simulated crossing in 5 seconds"), null, { timeout: 5000 });
     await fallback.locator('#laneSwitch [data-lane="exit"]').click();
     await wait(3500);
     assert.equal(crossCalls, 0, "Lane change must cancel the countdown before any crossing request");
