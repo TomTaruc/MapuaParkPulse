@@ -1,0 +1,22 @@
+# Vision worker dependencies (optional — not required for the core web server)
+# Install in a separate environment: pip install -r requirements-vision.txt
+#
+# All packages below are free/open source:
+#   ultralytics  AGPL-3.0   YOLOv8 vehicle detection (and optional plate detector)
+#   opencv-python Apache-2.0 webcam/video capture and image preprocessing
+#   easyocr      Apache-2.0 OCR for plate text (no paid OCR API)
+#   numpy        BSD-3-Clause array operations
+#   torch / torchvision arrive as Ultralytics dependencies; CPU wheels were used
+#   on this Windows machine to avoid a large CUDA download.
+#
+# Live mode requires a webcam and these packages. Without a camera, use:
+#   python vision_worker.py --source synthetic --plate ABC1234 --once
+# Synthetic, replay, test and manual modes are explicitly labelled as simulated
+# in every event sent to the server; they are never reported as live detections.
+#
+# No SORT tracker or external/paid API is required.
+
+ultralytics>=8.0.0
+opencv-python>=4.8.0
+easyocr>=1.7.0
+numpy>=1.24.0
