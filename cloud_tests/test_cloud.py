@@ -248,6 +248,7 @@ class CloudAudit(unittest.TestCase):
         self.assertEqual(self.request("/api/browser-gate/ack",{"commandId":entry["gate_command"]["id"]},kiosk)[0],200)
         cross={"visitId":entry["visit"]["id"],"direction":"inward","simulated":True,
                "authorizationId":entry["authorizationId"],"requestId":"browser-test-cross"}
+        self.assertEqual(self.request("/api/browser-gate/cross",cross,other)[0],403)
         self.assertEqual(self.request("/api/browser-gate/cross",cross,kiosk)[0],409)
         import time
         time.sleep(5.05)

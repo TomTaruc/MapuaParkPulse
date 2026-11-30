@@ -189,7 +189,6 @@ class CloudHandler(server.Handler):
         kiosk = self.headers.get("X-ParkPulse-Kiosk", "")
         if not re.fullmatch(r"[a-f0-9-]{36}", kiosk):
             return self.respond(403, {"error":"Open the Gate kiosk to start a browser session"})
-        self.require_same_origin("/api/gate/browser")
         prefix = "bk-" + hmac.new(self.server.store.gate_key.encode(), kiosk.encode(), hashlib.sha256).hexdigest()[:24] + "-"
         conn = server.get_db()
         def owns(row):
@@ -210,8 +209,7 @@ class CloudHandler(server.Handler):
         old_path = self.path
         self._browser_authorized = True
         try:
-            if method=="POST":
-                self.require_same_origin("/api/gate/browser")
+            self.require_same_origin("/api/gate/browser")
             if path.endswith("/state"):
                 lane = parse_qs(urlsplit(old_path).query).get("lane", ["entrance"])[0]
                 state = server.build_gate_state(conn, lane)
@@ -257,8 +255,8 @@ class CloudHandler(server.Handler):
                 if not isinstance(event_id,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}",event_id):
                     return self.respond(400,{"error":"Invalid observation identity"})
                 device="CAM-ENTRANCE" if lane=="entrance" else "CAM-EXIT"
-                # A browser observation is operator-authorized evidence, not
-                # cryptographic proof of a physical vehicle. It cannot bypass
+                # A classroom browser observation is unverified physical evidence.
+                # It cannot bypass
                 # the existing enrollment, sticker and allocation checks.
                 self._browser_body={"type":"PLATE_READ","deviceId":device,
                   "eventId":prefix+event_id,"observedAt":body.get("observedAt"),
@@ -288,6 +286,9 @@ class CloudHandler(server.Handler):
                     if view.get("commandId"):
                         safe["gate_command"]={"id":view["commandId"]}
                 return self.respond(status,safe)
+            if self._response and path in ("/api/browser-gate/ack", "/api/browser-gate/cross"):
+                status, result = self._response
+                return self.respond(status, {k:result[k] for k in ("ok","reason","error","detail") if k in result})
             return
         except server.StateError as exc:
             return self.respond(exc.status,{"error":str(exc)})
