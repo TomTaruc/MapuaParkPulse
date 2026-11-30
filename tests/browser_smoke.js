@@ -435,6 +435,8 @@ async function main() {
     await admin.locator("#newStudentName").fill("Registry Test");
     await admin.locator("#newPlate").fill("TST1234");
     await admin.locator("#newSticker").fill("STK-2026-011");
+    await admin.locator("#newStudentPassword").fill("DemoRegistry#26");
+    await admin.locator("#newStudentPasswordConfirm").fill("DemoRegistry#26");
     await admin.locator('[data-action="create-student"]').click();
     await admin.waitForFunction(() => [...document.querySelectorAll("#app table tbody tr")].some(row => row.textContent.includes("202600011")), null, { timeout: 15000 });
     assert.equal(await admin.locator("#unsavedBadge").count(), 0, "Saving must clear unsaved state");
@@ -1163,7 +1165,7 @@ async function main() {
     const countCross = route => { crossCalls += 1; return route.continue(); };
     await fallback.route("**/api/gate/cross", countCross);
     await fallback.locator("#crossBtn").click();
-    await fallback.waitForFunction(() => document.querySelector("#crossStatus")?.textContent.includes("Simulated crossing in 3 seconds"), null, { timeout: 5000 });
+    await fallback.waitForFunction(() => document.querySelector("#crossStatus")?.textContent.includes("Simulated crossing in 5 seconds"), null, { timeout: 5000 });
     await fallback.locator('#laneSwitch [data-lane="exit"]').click();
     await wait(3500);
     assert.equal(crossCalls, 0, "Lane change must cancel the countdown before any crossing request");
