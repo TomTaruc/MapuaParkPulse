@@ -859,7 +859,15 @@ def get_latest_queue(conn: sqlite3.Connection) -> dict | None:
     row = conn.execute(
         "SELECT * FROM queue_observations ORDER BY observed_at DESC LIMIT 1"
     ).fetchone()
-    return dict(row) if row else None
+    if not row:
+        return None
+    value = dict(row)
+    evidence = conn.execute("""SELECT source_mode FROM events
+        WHERE event_type='QUEUE_OBSERVATION' AND device_id=? AND observed_at=?
+        ORDER BY created_at DESC LIMIT 1""",(row["device_id"],row["observed_at"])).fetchone()
+    value["source"] = ("camera_observation" if evidence and evidence["source_mode"]=="live"
+                       else "demonstration_record")
+    return value
 
 
 def get_zone_summary(conn: sqlite3.Connection) -> list[dict]:
@@ -2127,7 +2135,7 @@ def _legacy_log(conn: sqlite3.Connection, limit: int = 1500) -> list[dict]:
             raw = {}
         plate = raw.get("plate", "")
         source_mode = r["source_mode"]
-        actor = _actor_for(source_mode)
+        actor = "Authorized browser OCR" if r["source_ref"]=="browser-ocr" else _actor_for(source_mode)
         event_type = r["event_type"]
         space = r["bay"] or "—"
         before, after = "—", "—"
@@ -2236,8 +2244,8 @@ def _legacy_log(conn: sqlite3.Connection, limit: int = 1500) -> list[dict]:
             "space": "—",
             "before": "—",
             "after": r["label"],
-            "actor": "Camera system",
-            "note": f"{r['vehicle_count']} vehicles observed",
+            "actor": "Camera system" if conn.execute("""SELECT 1 FROM events WHERE event_type='QUEUE_OBSERVATION' AND device_id=? AND observed_at=? AND source_mode='live'""",(r["device_id"],r["observed_at"])).fetchone() else "Demonstration record",
+            "note": f"{r['vehicle_count']} vehicles recorded",
             "countAfter": current,
         })
 
@@ -2322,6 +2330,7 @@ def build_legacy_state(conn: sqlite3.Connection, user=None) -> dict:
         "queue": queue_label,
         "queueAt": queue_at,
         "queueSource": "simulation" if demo_queue else "camera_observation",
+        "queueDemonstration": bool(queue and queue.get("source")=="demonstration_record"),
         "queueCount": queue["vehicle_count"] if queue else None,
         "queueSimulationEnabled": demo_queue is not None,
         "notice": _setting(conn, "notice", ""),
@@ -2343,7 +2352,7 @@ def build_legacy_state(conn: sqlite3.Connection, user=None) -> dict:
         keys = (
             "version", "capacity", "registryApproved", "threshold", "staleMinutes",
             "queueStaleMinutes", "bay", "bayCounts", "facility", "queue", "queueAt",
-            "queueSource", "queueCount", "queueSimulationEnabled", "myQueued",
+            "queueSource", "queueCount", "queueSimulationEnabled", "myQueued", "queueDemonstration",
             "notice", "lastBayAt", "lastVerifiedAt", "revision", "myVisit", "myPass",
         )
         student = find_student_by_account(conn, user["id"])
@@ -4799,6 +4808,29 @@ class Handler(BaseHTTPRequestHandler):
                         bump_revision(conn)
                         conn.commit()
                         return self.respond(201, {"ok": True, "studentId": student_id})
+                    if action == "demo-passwords":
+                        prefix = body.get("prefix")
+                        if not isinstance(prefix,str) or not 8 <= len(prefix) <= 100:
+                            raise StateError("Use a private password prefix of 8–100 characters")
+                        if body.get("confirmation") != prefix:
+                            raise StateError("Password prefixes do not match")
+                        changed = 0
+                        for i in range(3,11):
+                            sid = f"2026000{i:02d}"
+                            row = conn.execute("""SELECT s.account_id,a.role FROM students s
+                                JOIN accounts a ON a.id=s.account_id WHERE s.student_id=?""",(sid,)).fetchone()
+                            if not row or row["role"] != "student":
+                                continue
+                            digest = password_hash(prefix+str(i))
+                            conn.execute("UPDATE accounts SET password_hash=?,updated_at=? WHERE id=?",
+                                         (digest,now_ms(),row["account_id"]))
+                            conn.execute("DELETE FROM sessions WHERE account_id=?",(row["account_id"],))
+                            changed += 1
+                        record_event(conn,"REGISTRY_ACCOUNT","manual",status="demo-passwords",
+                                     raw={"actor":a["username"],"count":changed})
+                        bump_revision(conn)
+                        conn.commit()
+                        return self.respond(200,{"ok":True,"updated":changed})
                     if action in ("password", "account-status"):
                         student = conn.execute("SELECT * FROM students WHERE id=?", (body.get("id"),)).fetchone()
                         if not student:

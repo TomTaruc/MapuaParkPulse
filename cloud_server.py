@@ -8,6 +8,8 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
+import json
 import secrets
 import sqlite3
 import tempfile
@@ -157,13 +159,15 @@ class SnapshotStore:
 
 
 class CloudHandler(server.Handler):
-    server_version = "ParkPulse/10"
+    server_version = "ParkPulse/11"
 
     def setup(self):
         super().setup()
         self.connection.settimeout(20)
 
     def require_local_demo(self, path=""):
+        if getattr(self,"_browser_authorized",False) and path in GATE_ROUTES:
+            return
         supplied = self.headers.get(GATE_HEADER, "")
         if path not in GATE_ROUTES or not hmac.compare_digest(supplied.encode(), self.server.store.gate_key.encode()):
             raise server.StateError("Authorized local gate bridge required", 403)
@@ -174,6 +178,70 @@ class CloudHandler(server.Handler):
             return
         super().respond(status, body)
 
+    def json_body(self):
+        if hasattr(self,"_browser_body"):
+            return self._browser_body
+        return super().json_body()
+
+    def browser_gate(self, path, method):
+        if not self.authorized(("admin",)):
+            return self.respond(403,{"error":"Administrator sign-in required for the browser Gate"})
+        target = {"/api/browser-gate/state":"/api/gate/state",
+                  "/api/browser-gate/ack":"/api/gate/ack",
+                  "/api/browser-gate/cross":"/api/gate/cross",
+                  "/api/browser-gate/read":"/api/vision/event"}.get(path)
+        if not target or method != ("GET" if path.endswith("/state") else "POST"):
+            return self.respond(404,{"error":"Unknown browser Gate operation"})
+        old_path = self.path
+        self._browser_authorized = True
+        try:
+            if method=="POST":
+                self.require_same_origin("/api/gate/browser")
+            if path.endswith("/cross"):
+                body=super().json_body()
+                if not isinstance(body,dict):
+                    return self.respond(400,{"error":"Invalid crossing"})
+                auth=server.get_db().execute("SELECT status,ack_at FROM gate_authorizations WHERE id=?",
+                                             (body.get("authorizationId"),)).fetchone()
+                if auth and auth["status"]=="acknowledged" and auth["ack_at"] and server.now_ms()-auth["ack_at"]<5000:
+                    return self.respond(409,{"error":"Wait for the five-second simulated crossing countdown"})
+                self._browser_body=body
+            if path.endswith("/read"):
+                body = super().json_body()
+                if not isinstance(body,dict):
+                    return self.respond(400,{"error":"Invalid observation"})
+                lane,plate=body.get("lane"),body.get("plate")
+                confidence=body.get("confidence")
+                if lane not in ("entrance","exit") or not isinstance(plate,str) or not re.fullmatch(r"[A-Z]{3}[0-9]{4}",plate):
+                    return self.respond(400,{"error":"Read a complete three-letter, four-digit plate"})
+                if isinstance(confidence,bool) or not isinstance(confidence,(float,int)) or not .75<=confidence<=1:
+                    return self.respond(400,{"error":"OCR confidence too low"})
+                device="CAM-ENTRANCE" if lane=="entrance" else "CAM-EXIT"
+                # A browser observation is operator-authorized evidence, not
+                # cryptographic proof of a physical vehicle. It cannot bypass
+                # the existing enrollment, sticker and allocation checks.
+                self._browser_body={"type":"PLATE_READ","deviceId":device,
+                  "eventId":body.get("eventId"),"observedAt":body.get("observedAt"),
+                  "sourceMode":"live","source":"webcam","simulated":False,
+                  "sourceRef":"browser-ocr","lane":lane,"plate":plate,"confidence":confidence,
+                  "stickerId":body.get("stickerId","")}
+                if "X-Camera-Key" in self.headers:
+                    self.headers.replace_header("X-Camera-Key",camera_key(self.server.store.gate_key,device))
+                else:
+                    self.headers["X-Camera-Key"]=camera_key(self.server.store.gate_key,device)
+            suffix=urlsplit(old_path).query
+            self.path=target+("?" + suffix if suffix else "")
+            if method=="GET":
+                return super().do_GET()
+            return super().do_POST()
+        except server.StateError as exc:
+            return self.respond(exc.status,{"error":str(exc)})
+        finally:
+            self.path=old_path
+            self._browser_authorized=False
+            if hasattr(self,"_browser_body"):
+                del self._browser_body
+
     def _dispatch(self, method):
         path = urlsplit(self.path).path
         if not path.startswith("/api/"):
@@ -181,6 +249,10 @@ class CloudHandler(server.Handler):
                 return super().respond(404, {"error":"Not found"})
             if path in ("/gate","/gate.html","/kiosk"):
                 return self.serve_file(server.ROOT / "cloud_gate.html")
+            if path=="/browser-ocr-frame":
+                return self.serve_file(server.ROOT / "browser_ocr_frame.html")
+            if path=="/browser-gate.js":
+                return self.serve_file(server.ROOT / "browser_gate.js","application/javascript; charset=utf-8")
             return super().do_GET()
         # Reject the request before acquiring the persistent database lock.
         if path.startswith("/api/gate/"):
@@ -192,8 +264,10 @@ class CloudHandler(server.Handler):
         self._response = None
         try:
             def operation():
-                if path == "/api/health":
-                    self.respond(200, {"status":"ok","version":"10","mode":"cloud","storage":"postgresql-snapshot"})
+                if path.startswith("/api/browser-gate/"):
+                    self.browser_gate(path,method)
+                elif path == "/api/health":
+                    self.respond(200, {"status":"ok","version":"11","mode":"cloud","storage":"postgresql-snapshot"})
                 elif method == "GET":
                     super(CloudHandler,self).do_GET()
                 else:
@@ -216,6 +290,15 @@ class CloudHandler(server.Handler):
     def do_POST(self):
         return self._dispatch("POST")
 
+    def do_HEAD(self):
+        # Render probes HEAD /; keep other API authorization semantics intact.
+        if urlsplit(self.path).path!="/":
+            self.send_response(405)
+        else:
+            self.send_response(200)
+        self.send_header("Cache-Control","no-store")
+        self.end_headers()
+
 
 def main():
     with tempfile.TemporaryDirectory(prefix="parkpulse-cloud-") as directory:
@@ -225,7 +308,7 @@ def main():
         store.initialize()
         httpd = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT","10000"))),CloudHandler)
         httpd.store = store
-        print("ParkPulse V10 cloud ready",flush=True)
+        print("ParkPulse V11 cloud ready",flush=True)
         try:
             httpd.serve_forever()
         finally:

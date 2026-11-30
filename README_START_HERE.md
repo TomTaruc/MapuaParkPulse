@@ -492,3 +492,24 @@ except intentionally with administrator permission.
 
 Local mode: START_PARKPULSE.cmd, original database and demo credentials remain
 separate. Cloud deployment and webcam performance must be verified after deployment.
+
+
+## V11 browser Gate and demo convenience
+
+Hosted /gate supports administrator sign-in, browser webcam permission and in-browser
+Tesseract.js OCR in an isolated sandbox frame. It requires HTTPS, internet access for
+OCR assets, and a reasonably capable laptop. Frames are processed by the browser;
+only recognized plate observations are sent to ParkPulse. The existing local bridge
+remains available. Browser observations are operator-authorized, not proof that a
+physical vehicle crossed. The barrier and crossing remain simulated.
+
+Use one Gate kiosk per lane. Hold the plate until recognized, remove it completely,
+and wait for rearming before presenting another plate. The local paper OCR now also
+suppresses a delivered plate until multiple missed reads. A real later entrance
+attempt still undergoes normal duplicate-visit authorization.
+
+Admin Registry → Set demo passwords (3–10) lets the administrator choose a private
+prefix and set the remaining seeded accounts to prefix + their account number.
+This resets their sessions and does not change student 1, 2, or any new student.
+Do not reuse real university passwords. No publicly active passwords are set by
+a code deployment.

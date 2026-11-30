@@ -196,6 +196,55 @@ class CloudAudit(unittest.TestCase):
             bridge.server_close()
             thread.join(timeout=2)
 
+    def test_v11_browser_gate_and_bulk_passwords(self):
+        code,admin=self.login("admin.demo",self.admin,"staff")
+        self.assertEqual(code,200)
+        headers={"Authorization":"Bearer "+admin["token"]}
+        rows=self.request("/api/admin/students",headers=headers)[1]["students"]
+        for i in (1,2):
+            record=next(r for r in rows if r["student_id"]==f"2026000{i:02d}")
+            pw="PreserveDemo#"+str(i)
+            self.assertEqual(self.request("/api/admin/students",{"action":"password","id":record["id"],"password":pw,"passwordConfirmation":pw},headers)[0],200)
+        code,student=self.login("202600001","PreserveDemo#1","student")
+        self.assertEqual(code,200)
+        student_headers={"Authorization":"Bearer "+student["token"]}
+        prefix="PrivateClassroom#"
+        bulk={"action":"demo-passwords","prefix":prefix,"confirmation":prefix}
+        self.assertEqual(self.request("/api/admin/students",bulk,student_headers)[0],403)
+        status,result=self.request("/api/admin/students",bulk,headers)
+        self.assertEqual(status,200,result)
+        self.assertEqual(result["updated"],8)
+        self.assertEqual(self.login("202600002","PreserveDemo#2","student")[0],200)
+        self.assertEqual(self.request("/api/state",headers=student_headers)[0],200)
+        for i in range(3,11):
+            self.assertEqual(self.login(f"2026000{i:02d}",prefix+str(i),"student")[0],200)
+        self.assertEqual(self.request("/api/browser-gate/state")[0],403)
+        self.assertEqual(self.request("/api/browser-gate/state",headers=student_headers)[0],403)
+        self.assertEqual(self.request("/api/browser-gate/state",headers=headers)[0],200)
+        self.assertEqual(self.request("/api/public/summary")[1]["queue"]["source"],"demonstration_record")
+        plate={"plate":"ABC1234","lane":"entrance","confidence":.98,"eventId":"browser-test-entry","observedAt":server.now_ms()}
+        self.assertEqual(self.request("/api/browser-gate/read",plate,student_headers)[0],403)
+        self.assertEqual(self.request("/api/browser-gate/read",plate,{**headers,"Origin":"https://other.example"})[0],403)
+        self.assertEqual(self.request("/api/browser-gate/read",{**plate,"confidence":.50},headers)[0],400)
+        status,entry=self.request("/api/browser-gate/read",plate,headers)
+        self.assertEqual(status,200,entry)
+        self.assertTrue(entry["ok"],entry)
+        replay=self.request("/api/browser-gate/read",plate,headers)[1]
+        self.assertEqual(replay["authorizationId"],entry["authorizationId"])
+        self.assertEqual(self.request("/api/browser-gate/ack",{"commandId":entry["gate_command"]["id"]},headers)[0],200)
+        cross={"visitId":entry["visit"]["id"],"direction":"inward","simulated":True,
+               "authorizationId":entry["authorizationId"],"requestId":"browser-test-cross"}
+        self.assertEqual(self.request("/api/browser-gate/cross",cross,headers)[0],409)
+        import time
+        time.sleep(5.05)
+        status,result=self.request("/api/browser-gate/cross",cross,headers)
+        self.assertEqual(status,200,result)
+        self.assertTrue(result["ok"],result)
+        self.assertEqual(self.request("/api/state",headers=student_headers)[1]["state"]["myVisit"]["plate"],"ABC1234")
+        duplicate=self.request("/api/browser-gate/read",{**plate,"eventId":"browser-test-return","observedAt":server.now_ms()},headers)[1]
+        self.assertEqual(duplicate["reason"],"ACTIVE_VISIT_EXISTS")
+        self.assertEqual(self.request("/api/public/summary")[1]["available"],13)
+
     def test_bridge_url_and_secret_validation(self):
         for url in ("http://example.com","https://user:pw@example.com","https://example.com/path","https://example.com/?x=1"):
             with self.assertRaises(ValueError):
