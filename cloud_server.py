@@ -20,6 +20,7 @@ from http.server import ThreadingHTTPServer
 import db_schema
 import demo_data
 import server
+import ocr_assets
 
 GATE_HEADER = "X-ParkPulse-Gate-Key"
 CAMERA_IDS = tuple(c["id"] for c in demo_data.CAMERAS)
@@ -305,6 +306,22 @@ class CloudHandler(server.Handler):
                 return super().respond(404, {"error":"Not found"})
             if path in ("/gate","/gate.html","/kiosk"):
                 return self.serve_file(server.ROOT / "cloud_gate.html")
+            if path.startswith(ocr_assets.URL_PREFIX):
+                try:
+                    asset, content_type = ocr_assets.get_asset(path)
+                    raw = asset.read_bytes()
+                except KeyError:
+                    return self.respond(404, {"error":"Unknown OCR asset"})
+                except (OSError, ValueError, RuntimeError):
+                    return self.respond(503, {"error":"OCR asset temporarily unavailable; retry the camera"})
+                self.send_response(200)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if path=="/browser-ocr-frame":
                 return self.serve_file(server.ROOT / "browser_ocr_frame.html")
             if path=="/browser-gate.js":
@@ -323,7 +340,7 @@ class CloudHandler(server.Handler):
                 if path.startswith("/api/browser-gate/"):
                     self.browser_gate(path,method)
                 elif path == "/api/health":
-                    self.respond(200, {"status":"ok","version":"12","mode":"cloud","storage":"postgresql-snapshot"})
+                    self.respond(200, {"status":"ok","version":"12","ocrRevision":"self-hosted-1","mode":"cloud","storage":"postgresql-snapshot"})
                 elif method == "GET":
                     super(CloudHandler,self).do_GET()
                 else:

@@ -518,3 +518,7 @@ a code deployment.
 ### V12 hosted classroom demonstration
 
 The hosted Gate opens without an administrator login. Press **Start camera** and grant browser camera permission. An automatically generated browser capability limits acknowledgment, crossing and state to that kiosk's own transactions. This is a public demonstration, not a production access-control system; use fictitious student and plate records only. Existing enrollment, sticker, capacity, entry/exit, crossing delay, and local bridge rules remain authoritative. In Admin Registry, use **Save registry details** for enrollment/sticker changes, and **Reset password & enable login** to set a new password (8–128 characters). Sign in to Student with the displayed student number and the new exact password. No credentials are published or reset globally.
+
+### V12 OCR hotfix
+
+The browser loads pinned OCR library, worker, WASM and language data from the same ParkPulse host. Render prefetches the assets at build time (`python ocr_assets.py`); older build settings can fetch them on demand from the npm registry. The browser no longer needs access to a third-party CDN. The gate shows model loading progress and explicit retry errors. The webcam image is still processed only in the browser.

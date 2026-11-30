@@ -115,9 +115,9 @@ jobs:
       - name: Test role screens, Gate kiosk and Flow Board preview
         run: node tests/browser_smoke.js
 
-      - name: Audit V11 browser Gate with pinned OCR and simulated camera frames
+      - name: Audit self-hosted browser Gate with external CDN blocked
         run: |
-          npm install --no-save playwright@1.55.0 tesseract.js@5.1.1 tesseract.js-core@5.1.1 @tesseract.js-data/eng@1.0.0
+          python ocr_assets.py
           node tests/browser_gate_ocr.js
 
       - name: Upload visual QA screenshots
