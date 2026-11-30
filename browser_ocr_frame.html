@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; img-src data: blob:;"></head><body><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script><script>
+let worker=null,busy=false;
+addEventListener('message',async e=>{
+ if(e.source!==parent||!e.data||!['init','read'].includes(e.data.op)||busy)return;
+ busy=true;const id=e.data.id;
+ try{
+  if(e.data.op==='init'){
+   if(!worker){worker=await Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://tessdata.projectnaptha.com/4.0.0',cacheMethod:'none'});await worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',tessedit_pageseg_mode:'7'});}
+   parent.postMessage({id,ready:true},'*');
+  }else{
+   if(!worker||typeof e.data.image!=='string'||!e.data.image.startsWith('data:image/png;base64,')||e.data.image.length>1500000)throw Error('OCR not ready');
+   const {data}=await worker.recognize(e.data.image);
+   parent.postMessage({id,text:data.text,confidence:data.confidence},'*');
+  }
+ }catch(e){parent.postMessage({id,error:String(e.message||e)},'*')}finally{busy=false}
+});
+</script></body></html>

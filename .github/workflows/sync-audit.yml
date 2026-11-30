@@ -2,7 +2,7 @@ name: ParkPulse synchronization audit
 
 on:
   push:
-    branches: [main, revision/camera-automated, revision/v9-final, revision/v10-cloud]
+    branches: [main, revision/camera-automated, revision/v9-final, revision/v10-cloud, revision/v11-browser]
   pull_request:
   workflow_dispatch:
 

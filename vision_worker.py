@@ -412,6 +412,8 @@ class VisionPipeline:
         # Live camera loops keep capturing frames and ignore this signal.
         self.delivery_error = ""
         self._paper_candidates: dict[str, tuple[int, float]] = {}
+        self._paper_visible: set[str] = set()
+        self._paper_absent_reads = 0
         self.bay_dwell: dict[str, tuple[bool, int]] = {}
         self.duplicate_ms = int(config.get("duplicate_suppression_ms", 8000))
         self.max_delivery_attempts = max(
@@ -871,8 +873,17 @@ class VisionPipeline:
             if (alternate is not None and re.fullmatch(r"[A-Z]{3}[0-9]{4}", alternate.plate)
                     and alternate.confidence >= result.confidence):
                 result = alternate
-        if result is None:
-            return []
+        with self._ocr_state_lock:
+            if result is None:
+                # A single missed/low-confidence read is not a departure.
+                self._paper_absent_reads += 1
+                self._paper_candidates.clear()
+                if self._paper_absent_reads >= 3:
+                    self._paper_visible.clear()
+                return []
+            self._paper_absent_reads = 0
+            if result.plate in self._paper_visible:
+                return []
         result.bbox = (x1, y1, x2, y2)
         if captured_at is not None:
             result.frame_time = captured_at
@@ -1184,6 +1195,7 @@ class VisionPipeline:
             now = time.time()
             if success:
                 self.last_plate_read[plate] = now
+                self._paper_visible.add(plate)
                 if event_id:
                     self._pending_observations.pop(event_id, None)
                 self._pending_event_ids.pop(plate, None)
