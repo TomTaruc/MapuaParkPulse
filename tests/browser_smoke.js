@@ -450,6 +450,7 @@ async function main() {
     assert.equal((await resetResponse).status(),200,"Registry password reset must succeed");
     const resetPage=await context.newPage();
     await login(resetPage,"/student","202600011","V12RegistryReset#26");
+    await resetPage.locator(".big-number").waitFor({timeout:15000});
     await resetPage.close();
     await admin.locator('[data-admin="cameras"]').first().click();
     await admin.waitForFunction(() => document.body.innerText.includes("CAM-ENTRANCE"), null, { timeout: 15000 });
