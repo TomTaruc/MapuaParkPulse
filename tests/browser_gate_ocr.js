@@ -11,7 +11,7 @@ const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
  const file={'/gate':'cloud_gate.html','/browser-ocr-frame':'browser_ocr_frame.html','/browser-gate.js':'browser_gate.js'}[url.pathname];
  if(file){res.writeHead(200,{'Content-Type':file.endsWith('.js')?'application/javascript':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(ROOT,file)))}
- const mapping=[['/ocr-assets/v1/engine/','node_modules/tesseract.js/'],['/ocr-assets/v1/core/','node_modules/tesseract.js-core/'],['/ocr-assets/v1/lang/','node_modules/@tesseract.js-data/eng/']].find(([prefix])=>url.pathname.startsWith(prefix));
+ const mapping=[['/ocr-assets/v1/engine/','.ocr-assets/engine/'],['/ocr-assets/v1/core/','.ocr-assets/core/'],['/ocr-assets/v1/lang/','.ocr-assets/lang/']].find(([prefix])=>url.pathname.startsWith(prefix));
  if(mapping){const suffix=url.pathname.slice(mapping[0].length);const asset=path.join(ROOT,mapping[1],suffix);
   if(!fs.existsSync(asset)||!fs.statSync(asset).isFile()){res.writeHead(404);return res.end()}
   res.writeHead(200,{'Content-Type':suffix.endsWith('.js')?'application/javascript':suffix.endsWith('.wasm')?'application/wasm':'application/octet-stream'});return res.end(fs.readFileSync(asset))}

@@ -32,7 +32,11 @@ def _download(group):
         blob = response.read(64 * 1024 * 1024 + 1)
     if len(blob) > 64 * 1024 * 1024:
         raise ValueError("OCR package exceeds size limit")
-    with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as archive:
+    try:
+        archive = tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz")
+    except tarfile.TarError as exc:
+        raise ValueError("Invalid OCR package archive") from exc
+    with archive:
         for name in names:
             try:
                 entry = archive.getmember("package/" + name)

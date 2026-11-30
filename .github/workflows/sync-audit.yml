@@ -117,7 +117,7 @@ jobs:
 
       - name: Audit self-hosted browser Gate with external CDN blocked
         run: |
-          npm install --no-save playwright@1.55.0 tesseract.js@5.1.1 tesseract.js-core@5.1.1 @tesseract.js-data/eng@1.0.0
+          python ocr_assets.py
           node tests/browser_gate_ocr.js
 
       - name: Upload visual QA screenshots
