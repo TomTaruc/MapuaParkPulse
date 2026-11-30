@@ -451,6 +451,9 @@ class VisionPipeline:
 
     def _load_api_key(self) -> str:
         """Use the demo camera key when one was generated for this device."""
+        bridge_key = os.environ.get("PARKPULSE_BRIDGE_CAMERA_KEY")
+        if bridge_key:
+            return bridge_key
         key_file = Path(self.config.get("camera_keys_file") or ROOT / "camera_keys.json")
         if not key_file.exists():
             return ""
