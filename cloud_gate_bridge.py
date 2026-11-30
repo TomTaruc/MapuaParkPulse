@@ -27,7 +27,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def validate_url(value):
     url = urlsplit(value.strip())
-    if url.scheme != "https" or not url.hostname or url.username or url.password or url.path not in ("","/") or url.query or url.fragment:
+    if url.scheme != "https" or not url.hostname or url.username or url.password or url.path not in ("","/") or url.query or url.fragment or url.port not in (None,443):
         raise ValueError("Use the HTTPS origin only, for example https://your-service.onrender.com")
     return value.strip().rstrip("/")
 
@@ -52,7 +52,7 @@ class BridgeHandler(server.Handler):
             device = body.get("deviceId")
             if device not in CAMERA_IDS:
                 return self.respond(403,{"error":"Unknown bridge camera"})
-            if not hmac.compare_digest(self.headers.get("X-Camera-Key",""), self.server.local_key):
+            if not hmac.compare_digest(self.headers.get("X-Camera-Key","").encode(), self.server.local_key.encode()):
                 return self.respond(403,{"error":"Local camera authentication required"})
             headers.pop(GATE_HEADER)
             headers["X-Camera-Key"] = camera_key(self.server.gate_key,device)
@@ -114,6 +114,15 @@ def main():
     gate_key=os.getenv("PARKPULSE_GATE_KEY") or getpass.getpass("Render gate key: ")
     if len(gate_key)<32:
         raise ValueError("Gate key must contain at least 32 characters")
+    # Warm the free service and verify the private key before opening a camera.
+    request=Request(origin+"/api/gate/state?lane=entrance",headers={GATE_HEADER:gate_key})
+    try:
+        with build_opener(NoRedirect()).open(request,timeout=90) as response:
+            state=json.loads(response.read(2_500_000))
+            if response.status!=200 or state.get("lane")!="entrance":
+                raise ValueError("Unexpected Gate response")
+    except (HTTPError,URLError,OSError,ValueError):
+        raise SystemExit("Cannot connect to the cloud Gate. Verify the Render URL, service health and gate key.")
     httpd=ThreadingHTTPServer(("127.0.0.1",3001),BridgeHandler)
     httpd.cloud_url, httpd.gate_key=origin,gate_key
     httpd.local_key=secrets.token_urlsafe(32)

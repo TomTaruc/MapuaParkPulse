@@ -102,6 +102,16 @@ class CloudAudit(unittest.TestCase):
         self.assertEqual(state["bayCounts"]["assignable"],13)
         self.assertEqual(self.request("/api/gate/cross",crossing,gate_headers)[0],200)
         self.assertEqual(self.request("/api/state",headers=stu)[1]["state"]["bayCounts"]["assignable"],13)
+        # A complete exit after restarting the service must restore inventory.
+        code,exit_auth=self.request("/api/gate/authorize",{"plate":"VTT9099","lane":"exit","mode":"manual"},gate_headers)
+        self.assertEqual(code,200)
+        self.assertTrue(exit_auth["ok"],exit_auth)
+        self.assertEqual(self.request("/api/gate/ack",{"commandId":exit_auth["gate_command"]["id"]},gate_headers)[0],200)
+        exit_cross={"visitId":exit_auth["visit"]["id"],"direction":"outward","simulated":True,
+                    "authorizationId":exit_auth["authorizationId"],"requestId":"cloud-test-exit"}
+        self.assertTrue(self.request("/api/gate/cross",exit_cross,gate_headers)[1]["ok"])
+        self.assertIsNone(self.request("/api/state",headers=stu)[1]["state"]["myVisit"])
+        self.assertEqual(self.request("/api/state",headers=stu)[1]["state"]["bayCounts"]["assignable"],14)
         with ThreadPoolExecutor(max_workers=4) as pool:
             results=list(pool.map(lambda _:self.request("/api/state",headers=stu),range(8)))
         self.assertTrue(all(code==200 for code,_ in results))
@@ -109,11 +119,37 @@ class CloudAudit(unittest.TestCase):
             self.assertEqual(server.get_db().execute("PRAGMA integrity_check").fetchone()[0],"ok")
             self.assertEqual(server.get_db().execute("PRAGMA foreign_key_check").fetchall(),[])
 
+    def test_parallel_students_share_congestion(self):
+        code,admin=self.login("admin.demo",self.admin,"staff")
+        self.assertEqual(code,200)
+        admin_headers={"Authorization":"Bearer "+admin["token"]}
+        tokens=[]
+        for i in range(1,5):
+            sid=f"2026000{i:02d}"
+            rows=self.request("/api/admin/students",headers=admin_headers)[1]
+            row=next(row for row in rows["students"] if row["student_id"]==sid)
+            password="ClassroomStudent#"+str(i)
+            self.assertEqual(self.request("/api/admin/students",{"action":"password","id":row["id"],
+                             "password":password,"passwordConfirmation":password},admin_headers)[0],200)
+            code,student=self.login(sid,password,"student")
+            self.assertEqual(code,200)
+            tokens.append({"Authorization":"Bearer "+student["token"]})
+        self.assertEqual(self.request("/api/admin/demo-queue",{"enabled":True},admin_headers)[0],200)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results=list(pool.map(lambda headers:self.request("/api/student/demo-queue",{"action":"join"},headers),tokens))
+        self.assertTrue(all(code==200 for code,_ in results),results)
+        for headers in tokens:
+            state=self.request("/api/state",headers=headers)[1]["state"]
+            self.assertEqual(state["queueCount"],4)
+            self.assertEqual(state["queue"],"HEAVY")
+            self.assertTrue(state["myQueued"])
+            self.assertEqual(state["bayCounts"]["assignable"],14)
+
     def test_camera_key_and_failure_recovery(self):
         event={"type":"PLATE_READ","deviceId":"CAM-ENTRANCE","eventId":"v10-camera-1",
                "observedAt":server.now_ms(),"sourceMode":"live","source":"webcam",
                "simulated":False,"plate":"ABC1234","lane":"entrance","confidence":.99}
-        self.assertEqual(self.request("/api/vision/event",event,{"X-Camera-Key":"invalid"})[0],403)
+        self.assertEqual(self.request("/api/vision/event",event,{"X-Camera-Key":"invalid"})[0],401)
         key=cloud_server.camera_key(self.gate,"CAM-ENTRANCE")
         status,result=self.request("/api/vision/event",event,{"X-Camera-Key":key})
         self.assertEqual(status,200,result)
@@ -127,6 +163,38 @@ class CloudAudit(unittest.TestCase):
             self.store.run(fail)
         self.assertEqual(self.request("/api/health")[0],200)
         self.assertEqual(self.store.run(lambda:server.get_db().execute("SELECT value FROM settings WHERE key='facility'").fetchone()[0]),"OPEN")
+
+    def test_bridge_forwarding_and_local_origin(self):
+        # The integration server is loopback HTTP solely for deterministic CI.
+        # Production startup always requires HTTPS and verifies the gate key.
+        bridge=ThreadingHTTPServer(("127.0.0.1",0),cloud_gate_bridge.BridgeHandler)
+        bridge.cloud_url,bridge.gate_key,bridge.local_key=self.base,self.gate,"local-test-key"
+        thread=threading.Thread(target=bridge.serve_forever,daemon=True)
+        thread.start()
+        original=self.base
+        self.base="http://127.0.0.1:"+str(bridge.server_port)
+        try:
+            self.assertEqual(self.request("/api/gate/state")[0],200)
+            self.assertEqual(self.request("/api/gate/state",headers={"Host":"attacker.example"})[0],403)
+            self.assertEqual(self.request("/api/gate/state",headers={"Origin":"https://attacker.example"})[0],403)
+            self.assertEqual(self.request("/api/admin/students")[0],404)
+            event={"type":"PLATE_READ","deviceId":"CAM-ENTRANCE","eventId":"bridge-plate-1",
+                   "observedAt":server.now_ms(),"sourceMode":"live","source":"webcam",
+                   "simulated":False,"plate":"ABC1234","lane":"entrance","confidence":.99}
+            self.assertEqual(self.request("/api/vision/event",event)[0],403)
+            status,reply=self.request("/api/vision/event",event,{"X-Camera-Key":"local-test-key"})
+            self.assertEqual(status,200,reply)
+            self.assertTrue(reply["ok"],reply)
+            status,state=self.request("/api/gate/state?lane=entrance")
+            self.assertEqual(status,200)
+            self.assertEqual(state["authorization"]["plate"],"ABC1234")
+            self.assertNotIn(self.gate,json.dumps(state))
+            self.assertNotIn(bridge.local_key,json.dumps(state))
+        finally:
+            self.base=original
+            bridge.shutdown()
+            bridge.server_close()
+            thread.join(timeout=2)
 
     def test_bridge_url_and_secret_validation(self):
         for url in ("http://example.com","https://user:pw@example.com","https://example.com/path","https://example.com/?x=1"):
