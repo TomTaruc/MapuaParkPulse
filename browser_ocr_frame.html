@@ -5,7 +5,7 @@ addEventListener('message',async e=>{
  busy=true;const id=e.data.id;
  try{
   if(e.data.op==='init'){
-   if(!worker){worker=await Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://tessdata.projectnaptha.com/4.0.0',cacheMethod:'none'});await worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',tessedit_pageseg_mode:'7'});}
+   if(!worker){worker=await Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',cacheMethod:'none'});await worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',tessedit_pageseg_mode:'7'});}
    parent.postMessage({id,ready:true},'*');
   }else{
    if(!worker||typeof e.data.image!=='string'||!e.data.image.startsWith('data:image/png;base64,')||e.data.image.length>1500000)throw Error('OCR not ready');

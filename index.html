@@ -438,14 +438,18 @@ async function saveStudent(id){
  }catch(e){say(e.message||'Unable to save registry entry',true)}
 }
 async function setRemainingDemoPasswords(){
- const prefix=prompt('Enter a private password prefix (8+ characters). Students 3–10 receive the prefix followed by their number. Accounts 1, 2 and 11 are unchanged.');
- if(prefix===null)return;
- const confirmation=prompt('Confirm the same prefix:');
- if(confirmation===null)return;
- if(!confirm('Reset passwords and sign out demo students 3–10?'))return;
+ const dialog=document.createElement('dialog');
+ dialog.style.cssText='width:min(460px,calc(100% - 32px));border:1px solid #aaa;border-radius:10px;padding:24px';
+ dialog.innerHTML='<form method="dialog"><h2>Set demo passwords (3–10)</h2><p>Choose a private prefix of at least 8 characters. Each student receives that prefix followed by their account number. Students 1, 2 and 11 stay unchanged. Existing sessions for students 3–10 will be signed out.</p><label>Password prefix<input name="prefix" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label><label>Confirm prefix<input name="confirmation" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label><div class="modal-actions"><button type="button" class="button outline" data-cancel>Cancel</button><button type="submit" class="button">Set 8 passwords</button></div></form>';
+ document.body.append(dialog);dialog.showModal();
+ const form=dialog.querySelector('form');
+ dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ form.addEventListener('submit',async e=>{e.preventDefault();const prefix=form.elements.prefix.value,confirmation=form.elements.confirmation.value;if(prefix!==confirmation){say('Password prefixes do not match',true);return}form.querySelector('[type=submit]').disabled=true;
  try{const result=await authRequest('/api/admin/students',{method:'POST',body:{action:'demo-passwords',prefix,confirmation}});
- say('Updated '+result.updated+' demo student passwords');await initRemote();await loadAdminExtras();
- }catch(e){say(e.message||'Unable to set demo passwords',true)}
+ dialog.close();say('Updated '+result.updated+' demo student passwords');await initRemote();await loadAdminExtras();
+ }catch(e){say(e.message||'Unable to set demo passwords',true);form.querySelector('[type=submit]').disabled=false}
+ });
 }
 async function changeStudentAccount(id,action,active){
  try{

@@ -6,7 +6,7 @@ function error(msg){$('error').textContent=msg||''}
 async function api(path,body){
  const res=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
  let result;try{result=await res.json()}catch(_){throw Error('Server unavailable')}
- if(!res.ok && !result.authorizationId)throw Error(result.error||result.detail||('HTTP '+res.status));
+ if(!res.ok && !result.authorizationId){const e=Error(result.error||result.detail||('HTTP '+res.status));e.status=res.status;throw e;}
  return result;
 }
 function say(key,message){if(spoken.has(key))return;spoken.add(key);if(!$('audio').checked||!window.speechSynthesis)return;try{const speech=new SpeechSynthesisUtterance(message);speech.lang='en-PH';speech.volume=Number($('volume').value);speechSynthesis.cancel();speechSynthesis.speak(speech)}catch(_){}}
@@ -45,7 +45,7 @@ function readPlate(result){
 }
 async function submit(read,run){
  if(submitting||owned||!running||run!==epoch)return;
- submitting=true;latched=true;
+ submitting=true;latched=true;$('lane').disabled=true;
  const body={...read,lane:$('lane').value,eventId:crypto.randomUUID(),observedAt:Date.now(),stickerId:$('sticker').value.trim()};submitted=body;
  try{
   let response;
@@ -55,7 +55,7 @@ async function submit(read,run){
   const id=response.authorizationId;
   if(response.ok&&id){owned=id;ackSeen=0;completed=false;$('decision').className='decision approved';$('decision').textContent='Access approved';$('bay').textContent='Parking slot: '+(response.bay||response.visit?.bay||'—');$('lane').disabled=true}
   else{$('decision').className='decision denied';$('decision').textContent='Access denied · '+(response.detail||response.display||response.reason||'Not authorized');$('bay').textContent='No new parking assignment';say(body.eventId,'Access denied. '+(response.detail||'Vehicle not authorized.'))}
- }catch(e){error(e.message+' — remove the plate before trying again.')}finally{submitting=false}
+ }catch(e){error(e.message+' — remove the plate before trying again.')}finally{submitting=false;if(!owned)$('lane').disabled=false}
 }
 async function recognitionLoop(run){
  while(running&&run===epoch&&token){
@@ -121,11 +121,11 @@ async function poll(){
    const remaining=Math.max(0,5000-(performance.now()-ackSeen));$('crossing').textContent=remaining?'Automatic crossing in '+Math.ceil(remaining/1000)+' seconds':'Confirming simulated crossing…';
    if(!remaining&&!crossing){crossing=true;try{const result=await api('/api/browser-gate/cross',{visitId:auth.visitId,direction:lane==='entrance'?'inward':'outward',simulated:true,authorizationId:auth.id,requestId:'browser-cross-'+auth.id});if(!result.ok)throw Error(result.reason||result.error||'Crossing failed')}finally{crossing=false}}
   }
- }catch(e){error(e.message)}finally{polling=false}
+ }catch(e){error(e.message);if([401,403].includes(e.status)){stopCamera();token='';owned=null;submitted=null;$('lane').disabled=false;$('kiosk').hidden=true;$('login').hidden=false;}}finally{polling=false}
 }
 $('signIn').addEventListener('submit',async e=>{e.preventDefault();error('');try{const result=await api('/api/auth/login',{username:$('username').value,password:$('password').value,portal:'staff'});if(!result.token)throw Error('Sign-in failed');token=result.token;$('password').value='';$('login').hidden=true;$('kiosk').hidden=false;await poll()}catch(e){error(e.message)}});
 $('start').onclick=startCamera;$('stop').onclick=stopCamera;
-$('lane').onchange=()=>{resetPresence();submitted=null;$('plate').textContent='—';$('decision').textContent='Awaiting plate';$('decision').className='decision';$('bay').textContent='Parking slot: —';$('crossing').textContent='No active crossing';poll()};
+$('lane').onchange=()=>{if(running||starting)stopCamera();resetPresence();submitted=null;$('plate').textContent='—';$('decision').textContent='Awaiting plate';$('decision').className='decision';$('bay').textContent='Parking slot: —';$('crossing').textContent='No active crossing';poll()};
 $('voice').onclick=()=>say(crypto.randomUUID(),'Welcome to Mapúa University. Voice announcements are enabled.');
 $('logout').onclick=async()=>{stopCamera();try{await api('/api/auth/logout',{})}catch(_){}token='';owned=null;submitted=null;$('lane').disabled=false;$('kiosk').hidden=true;$('login').hidden=false};
 window.addEventListener('pagehide',stopCamera);
