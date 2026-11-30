@@ -181,12 +181,12 @@ function seed(){const t=Date.now();return {version:4,capacity:34,registryApprove
   facility:'OPEN',queue:'MODERATE',queueAt:t-5*60000,notice:'',lastBayAt:t-2*60000,lastVerifiedAt:t-30*60000,
   shift:true,flags:[],log:[{id:'DEMO-INIT',time:t-30*60000,type:'OPENING',space:'—',before:'—',after:'20 occupied',actor:'Demo Admin',note:'Demonstration opening registry; not a real campus measurement',countAfter:20}],
   pilot:{accuracy:null,timeliness:null,correction:null,queue:null,usability:null,waiting:null},queueHistory:[],revision:'B',notes:''};}
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d?.version===4&&Number.isInteger(d.capacity)&&d.capacity>0&&d.capacity<=34&&IDS.every(id=>['occupied','available'].includes(d.bay[id]))){delete d.myVisit;delete d.activeVisits;delete d.gate;return {...seed(),...d}}}catch{}return seed();}
+function load(){if(/^https?:$/.test(location.protocol))return seed();try{const d=JSON.parse(localStorage.getItem(KEY));if(d?.version===4&&Number.isInteger(d.capacity)&&d.capacity>0&&d.capacity<=34&&IDS.every(id=>['occupied','available'].includes(d.bay[id]))){delete d.myVisit;delete d.activeVisits;delete d.gate;return {...seed(),...d}}}catch{}return seed();}
 // Each role has its own session storage namespace under the same Replit origin.
 const routeRole=({student:'student',admin:'admin'})[location.pathname.split('/')[1]]||'';
 const authStorageKey='pp_auth_token_v6_'+(routeRole||'student');
 const staffPortal = routeRole==='admin'||new URLSearchParams(location.search).get('portal')==='staff';
-const demoUsers={student:{username:'202600001',password:'DemoStudent#26',role:'student',name:'Demo Student'},admin:{username:'admin.demo',password:'DemoAdmin#26',role:'admin',name:'Demo Admin'}};
+const demoUsers=/^https?:$/.test(location.protocol)?{}:{student:{username:'202600001',password:'DemoStudent#26',role:'student',name:'Demo Student'},admin:{username:'admin.demo',password:'DemoAdmin#26',role:'admin',name:'Demo Admin'}};
 let authToken=(()=>{try{return sessionStorage.getItem(authStorageKey)||''}catch{return ''}})(),authUser=null;
 let data=load(),role=staffPortal?'admin':'student',screen='login',adminTab='overview',zone='All',mapScale=1,mapX=0,mapY=0,modal=null,lastFocused=null,statusChip='Ready',toaster=null;
 let loginPending=false,registryRows=[],cameraRows=[],visitRows=[],simSettings={};
@@ -241,7 +241,8 @@ window.addEventListener('storage',e=>{if(syncMode==='local'&&e.key===KEY){data=l
 function useRemote(doc){if(!doc||!doc.state||typeof doc.revision!=='number')return;
   const prevRevision=remoteRevision;remoteRevision=doc.revision;data=doc.state;
   lastConfirmed=structuredClone(data);syncMode='live';syncError='';hasConnected=true;
-  try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}
+  // Server state can contain private registry and visit records.
+  try{localStorage.removeItem(KEY)}catch{}
   if(prevRevision!==remoteRevision&&(formDirty||document.activeElement?.matches('input,textarea,select'))){
      captureDrafts();deferredRender=true;const note=document.getElementById('syncIndicator');if(note)note.textContent=formDirty?'● LIVE · UNSAVED':'● LIVE SYNC';return;
   }

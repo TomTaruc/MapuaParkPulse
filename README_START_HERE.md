@@ -459,3 +459,36 @@ Created by Group TTLDLR: Taruc, Tan, Laguador, Dalog, Lozano, Ruanes — IE103-2
 - Reports omit unmeasured sustainability outcomes. Historical occupied-space charts use recorded V9 occupancy snapshots; old events without a trustworthy snapshot are not represented as historical measurements.
 
 Physical acceptance still requires a local Windows webcam, spoken audio, a multi-laptop session and a visual check at the presentation screen resolution. No physical barrier, crossing or bay sensor is claimed.
+
+## V10 cloud hosting (Render)
+
+Deploy the repository's render.yaml using Render New Blueprint; choose the V10 branch
+until its audit is complete, then main. The Blueprint uses the free Python web service
+and a free PostgreSQL instance in Singapore. Enter a new unique administrator password
+(12–128 characters); Render generates the gate key. The account name is admin.demo.
+Seeded student logins receive random inaccessible passwords; use Registry → Reset password
+to set individual demo credentials. Do not use real university accounts or data.
+
+The cloud database starts as a separate demonstration registry, not a copy of your
+local database. V9 local mode remains unchanged. PostgreSQL persists committed SQLite
+snapshots, including visits and accounts, across service restarts. This is intended
+for a small classroom demonstration only. Free PostgreSQL expires after 30 days;
+export reports and arrange durable database backup or migration before expiry.
+The free web service can sleep after inactivity. No local camera images are uploaded.
+
+For the webcam, pull V10 on just the gate laptop and run START_CLOUD_GATE.cmd.
+Enter the HTTPS Render URL and the PARKPULSE_GATE_KEY from Render Environment
+(private, never commit or share it with students). Open http://127.0.0.1:3001/gate.
+The existing camera preview and OCR worker run locally; only JSON observations
+are forwarded over HTTPS. Student and Admin use the Render website, not localhost.
+The public hosted /gate page only explains this setup. Camera hardware endpoints
+are never available in the cloud. Gate requests require the private bridge key.
+Do not expose the local bridge port; it binds only to loopback.
+Change the admin password or generated gate key in Render Environment and redeploy
+to rotate them. Rotation invalidates admin sessions if password changed.
+Cloud DB backups require a PostgreSQL backup of parkpulse_snapshot (reports are
+not a complete backup). Do not use the local reset function on the shared demo
+except intentionally with administrator permission.
+
+Local mode: START_PARKPULSE.cmd, original database and demo credentials remain
+separate. Cloud deployment and webcam performance must be verified after deployment.
