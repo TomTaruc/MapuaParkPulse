@@ -53,20 +53,46 @@ function capture(){
  for(let c=0;c<w;c++)if(cols[c]>=h*.13){left=Math.min(left,c);right=c}
  const bw=right-left+1,bh=bottom-top+1;
  let x0=0,y0=0,x1=w,y1=h;
- if(bw>=w*.25&&bh>=h*.2&&bw/bh>=1.4&&bw/bh<=7&&bw<w*.96&&bh<h*.98){
-  const pad=Math.max(5,Math.round(bh*.09));x0=Math.max(0,left-pad);y0=Math.max(0,top-pad);x1=Math.min(w,right+pad+1);y1=Math.min(h,bottom+pad+1);
+ const isolated=bw>=w*.25&&bh>=h*.2&&bw/bh>=1.4&&bw/bh<=7&&bw<w*.96&&bh<h*.98;
+ if(isolated){
+  // Crop INSIDE the bright rectangle. A dark surround confuses line OCR.
+  const inset=Math.max(1,Math.round(bh*.025));x0=left+inset;y0=top+inset;x1=right-inset+1;y1=bottom-inset+1;
  }
- // Contrast stretch the cropped image instead of OCR-ing the whole frame.
- const ww=x1-x0,hh=y1-y0,out=ctx.createImageData(ww,hh),cropHist=new Uint32Array(256);
+ const ww=x1-x0,hh=y1-y0,cropHist=new Uint32Array(256);
  for(let r=y0;r<y1;r++)for(let c=x0;c<x1;c++)cropHist[gray[r*w+c]]++;
  let lo=0,hi=255,n=0;while(lo<255&&(n+=cropHist[lo])<ww*hh*.025)lo++;
  n=0;while(hi>0&&(n+=cropHist[hi])<ww*hh*.025)hi--;
- const range=Math.max(45,hi-lo);
- for(let r=0,p=0;r<hh;r++)for(let c=0;c<ww;c++,p+=4){
-  const v=Math.max(0,Math.min(255,Math.round((gray[(r+y0)*w+c+x0]-lo)*255/range)));
-  out.data[p]=out.data[p+1]=out.data[p+2]=v;out.data[p+3]=255;
+ const range=Math.max(45,hi-lo),pixels=new Uint8Array(ww*hh);
+ for(let r=0,p=0;r<hh;r++)for(let c=0;c<ww;c++,p++){
+  pixels[p]=Math.max(0,Math.min(255,Math.round((gray[(r+y0)*w+c+x0]-lo)*255/range)));
  }
- canvas.width=ww;canvas.height=hh;canvas.getContext('2d').putImageData(out,0,0);
+ if(isolated){
+  // Remove only tiny disconnected dark flecks (not letter-sized strokes).
+  const seen=new Uint8Array(pixels.length),queue=new Int32Array(pixels.length);
+  for(let i=0;i<pixels.length;i++){
+   if(seen[i]||pixels[i]>=125)continue;
+   let tail=1,head=0;queue[0]=i;seen[i]=1;
+   let minX=ww,maxX=0,minY=hh,maxY=0;
+   while(head<tail){
+    const q=queue[head++],cx=q%ww,cy=Math.floor(q/ww);
+    minX=Math.min(minX,cx);maxX=Math.max(maxX,cx);minY=Math.min(minY,cy);maxY=Math.max(maxY,cy);
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+     const xx=cx+dx,yy=cy+dy;if(xx<0||xx>=ww||yy<0||yy>=hh)continue;
+     const k=yy*ww+xx;if(!seen[k]&&pixels[k]<125){seen[k]=1;queue[tail++]=k}
+    }
+   }
+   if(maxY-minY+1<hh*.10&&maxX-minX+1<hh*.10&&tail<hh*hh*.01)
+    for(let k=0;k<tail;k++)pixels[queue[k]]=255;
+  }
+ }
+ // White margin prevents touching edges; never pad with the dark background.
+ const pad=isolated?Math.max(8,Math.round(hh*.12)):0,ow=ww+2*pad,oh=hh+2*pad;
+ const out=ctx.createImageData(ow,oh);out.data.fill(255);
+ for(let r=0;r<hh;r++)for(let c=0;c<ww;c++){
+  const p=((r+pad)*ow+c+pad)*4,v=pixels[r*ww+c];
+  out.data[p]=out.data[p+1]=out.data[p+2]=v;
+ }
+ canvas.width=ow;canvas.height=oh;canvas.getContext('2d').putImageData(out,0,0);
  return canvas.toDataURL('image/png');
 }
 function readPlate(result){
