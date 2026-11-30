@@ -46,7 +46,7 @@ function readPlate(result){
 async function submit(read,run){
  if(submitting||owned||!running||run!==epoch)return;
  submitting=true;latched=true;
- const body={...read,lane:$('lane').value,eventId:crypto.randomUUID(),observedAt:Date.now()};submitted=body;
+ const body={...read,lane:$('lane').value,eventId:crypto.randomUUID(),observedAt:Date.now(),stickerId:$('sticker').value.trim()};submitted=body;
  try{
   let response;
   for(let n=0;n<3;n++){try{response=await api('/api/browser-gate/read',body);break}catch(e){if(n===2)throw e;await wait(500*(n+1))}}
@@ -79,6 +79,7 @@ async function startCamera(){
   const captureStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:{ideal:'environment'}},audio:false});
   if(run!==epoch){captureStream.getTracks().forEach(t=>t.stop());return}
   stream=captureStream;$('video').srcObject=stream;await $('video').play();
+  if($('video').videoWidth&&$('video').videoHeight)$('video').parentElement.style.aspectRatio=$('video').videoWidth+'/'+$('video').videoHeight;
   $('cameraStatus').textContent='Camera connected · loading OCR model…';await prepareOcr();
   if(run!==epoch)return;
   running=true;starting=false;resetPresence();$('cameraStatus').textContent='Ready';recognitionLoop(run);
@@ -97,6 +98,10 @@ async function poll(){
   const auth=gate.authorization;
   if(!owned&&submitted&&auth?.requestId===submitted.eventId&&auth.decision==='approved'&&['pending','acknowledged'].includes(auth.status)){owned=auth.id;ackSeen=0;completed=false;$('lane').disabled=true}
   const relevant=owned&&auth?.id===owned;
+  if(owned&&!relevant){
+   const old=gate.authorizationHistory?.find(item=>item.id===owned);
+   if(old&&['crossed','expired'].includes(old.status)){owned=null;submitted=null;$('lane').disabled=false;$('crossing').textContent=old.status==='crossed'?'Simulated crossing confirmed':'Authorization expired';}
+  }
   $('arm').classList.toggle('open',relevant&&['open','raising'].includes(gate.barrier));
   $('barrier').textContent=relevant&&['open','raising'].includes(gate.barrier)?'Open':'Closed';
   if(!relevant)return;
@@ -107,7 +112,7 @@ async function poll(){
   if(auth.status==='expired'){error('Authorization expired; remove the plate before trying again');owned=null;submitted=null;$('lane').disabled=false;$('crossing').textContent='Authorization expired';return}
   if(auth.status==='crossed'){
    completed=true;owned=null;submitted=null;$('lane').disabled=false;$('arm').classList.remove('open');$('barrier').textContent='Closed';$('crossing').textContent='Simulated crossing confirmed';
-   if(lane==='exit')say(auth.id+':exit','Thank you for visiting Mapúa University. Have a safe trip!');
+   if(lane==='exit'){$('bay').textContent=(summary.bayCounts&&auth.bay?'Previous slot: '+auth.bay:'Previous slot: —');say(auth.id+':exit','Thank you for visiting Mapúa University. Have a safe trip!');}
    return;
   }
   if(gate.canAck&&auth.commandId){const ack=await api('/api/browser-gate/ack',{commandId:auth.commandId});if(!ack.ok)throw Error(ack.reason||ack.error||'Barrier acknowledgment failed');return}

@@ -53,8 +53,11 @@ jobs:
           }
           NODE
 
-      - name: Check browser test syntax
-        run: node --check tests/browser_smoke.js
+      - name: Check browser test syntax and V11 recognition state
+        run: |
+          node --check tests/browser_smoke.js
+          node --check browser_gate.js
+          node tests/browser_gate_presence.js
 
       - name: Check generated-file ignore coverage
         run: |

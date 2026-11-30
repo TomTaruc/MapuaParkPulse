@@ -1626,6 +1626,25 @@ class VisionWorkerV6Audit(unittest.TestCase):
             self.assertIs(pipeline._open_webcam(0),good)
             fake.VideoCapture.assert_called_once_with(0)
 
+    def test_v11_continuous_paper_read_requires_absence_to_rearm(self):
+        pipeline=self.new_pipeline(paper_confirm_frames=1,duplicate_suppression_ms=0)
+        frame=self.make_frame()
+        pipeline._ocr_reader=FakeOCRReader([([], "ABC1234", .98)])
+        self.assertEqual(pipeline.process_paper_frame(frame)[0].plate,"ABC1234")
+        self.assertTrue(pipeline.record_send_result("ABC1234",True))
+        for _ in range(8):
+            self.assertEqual(pipeline.process_paper_frame(frame),[])
+        pipeline._ocr_reader=FakeOCRReader([])
+        for _ in range(2):
+            self.assertEqual(pipeline.process_paper_frame(frame),[])
+        pipeline._ocr_reader=FakeOCRReader([([], "ABC1234", .98)])
+        self.assertEqual(pipeline.process_paper_frame(frame),[])
+        pipeline._ocr_reader=FakeOCRReader([])
+        for _ in range(3):
+            self.assertEqual(pipeline.process_paper_frame(frame),[])
+        pipeline._ocr_reader=FakeOCRReader([([], "ABC1234", .98)])
+        self.assertEqual(pipeline.process_paper_frame(frame)[0].plate,"ABC1234")
+
     def test_v9_ocr_retry_uses_real_second_read_not_registry_guess(self):
         pipeline = self.new_pipeline(paper_confirm_frames=2)
         reads = iter([[([], "BCD99OO", .9)],[([], "BCD9900", .95)],

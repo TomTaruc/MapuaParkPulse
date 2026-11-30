@@ -197,6 +197,15 @@ class CloudHandler(server.Handler):
         try:
             if method=="POST":
                 self.require_same_origin("/api/gate/browser")
+            if path.endswith("/cross"):
+                body=super().json_body()
+                if not isinstance(body,dict):
+                    return self.respond(400,{"error":"Invalid crossing"})
+                auth=server.get_db().execute("SELECT status,ack_at FROM gate_authorizations WHERE id=?",
+                                             (body.get("authorizationId"),)).fetchone()
+                if auth and auth["status"]=="acknowledged" and auth["ack_at"] and server.now_ms()-auth["ack_at"]<5000:
+                    return self.respond(409,{"error":"Wait for the five-second simulated crossing countdown"})
+                self._browser_body=body
             if path.endswith("/read"):
                 body = super().json_body()
                 if not isinstance(body,dict):
@@ -214,7 +223,8 @@ class CloudHandler(server.Handler):
                 self._browser_body={"type":"PLATE_READ","deviceId":device,
                   "eventId":body.get("eventId"),"observedAt":body.get("observedAt"),
                   "sourceMode":"live","source":"webcam","simulated":False,
-                  "sourceRef":"browser-ocr","lane":lane,"plate":plate,"confidence":confidence}
+                  "sourceRef":"browser-ocr","lane":lane,"plate":plate,"confidence":confidence,
+                  "stickerId":body.get("stickerId","")}
                 if "X-Camera-Key" in self.headers:
                     self.headers.replace_header("X-Camera-Key",camera_key(self.server.store.gate_key,device))
                 else:

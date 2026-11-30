@@ -2135,7 +2135,7 @@ def _legacy_log(conn: sqlite3.Connection, limit: int = 1500) -> list[dict]:
             raw = {}
         plate = raw.get("plate", "")
         source_mode = r["source_mode"]
-        actor = _actor_for(source_mode)
+        actor = "Authorized browser OCR" if r["source_ref"]=="browser-ocr" else _actor_for(source_mode)
         event_type = r["event_type"]
         space = r["bay"] or "—"
         before, after = "—", "—"
