@@ -341,6 +341,12 @@ const DENIAL_AUDIO = {
   NO_ACTIVE_VISIT:'No active parking visit was found.',
   PARKING_FULL:'The parking facility is currently full.',
   NO_AVAILABLE_BAY:'The parking facility is currently full.',
+  NO_BAYS_AVAILABLE:'The parking facility is currently full.',
+  CAPACITY_FULL:'The parking facility is currently full.',
+  NO_ELIGIBLE_BAY:'No suitable parking slot is currently available.',
+  FACILITY_CLOSED:'The parking facility is currently closed.',
+  STICKER_REQUIRED:'Please provide your parking sticker.',
+  ENROLLMENT_EXPIRED:'Your enrollment is no longer valid.',
   ENROLLMENT_INACTIVE:'Your enrollment is not active.',
   STICKER_MISMATCH:'Your parking sticker does not match the registry.'
 };
@@ -769,6 +775,8 @@ async function startCamera(mode) {
   const body = { mode, source, deviceIndex };
   camera.requestedMode = mode;
   clearCameraEvidence();
+  setText('cameraPhase','Opening camera…');
+  setText('cameraStreamState','Connecting…');
   try {
     await cameraCommand('/api/gate/camera/start', body);
     clearCameraReconnect();

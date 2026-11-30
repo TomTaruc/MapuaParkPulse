@@ -3549,6 +3549,11 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         query = parse_qs(urlsplit(self.path).query)
 
+        # Gate state includes private plate/visit details; only the local
+        # kiosk may read them. LAN Student clients use authenticated state.
+        if path.startswith("/api/gate/"):
+            self.require_local_demo(path)
+
         # Static pages
         if path in ("/", "/portal", "/portal.html"):
             return self.serve_file(ROOT / "portal.html")
