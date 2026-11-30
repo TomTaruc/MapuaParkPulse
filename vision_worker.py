@@ -1257,7 +1257,7 @@ class VisionPipeline:
             return None
         if source.startswith("webcam:"):
             try:
-                capture = cv2.VideoCapture(int(source.split(":", 1)[1]))
+                capture = self._open_webcam(int(source.split(":", 1)[1]))
             except ValueError:
                 return None
         elif source.startswith("clip:"):
@@ -1266,11 +1266,24 @@ class VisionPipeline:
             capture = cv2.VideoCapture(source)
         else:
             try:
-                capture = cv2.VideoCapture(int(source))
+                capture = self._open_webcam(int(source))
             except ValueError:
                 return None
         self._configure_capture(capture)
         return capture
+
+    def _open_webcam(self, index: int):
+        """Prefer DirectShow on Windows; retain default backend as fallback."""
+        if sys.platform == "win32" and hasattr(cv2, "CAP_DSHOW"):
+            capture = None
+            try:
+                capture = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+                if capture.isOpened():
+                    return capture
+            except Exception as error:
+                print(f"[VISION] DirectShow unavailable: {error}", file=sys.stderr)
+            self._release_capture(capture)
+        return cv2.VideoCapture(index)
 
     def _configure_capture(self, capture) -> None:
         """Bound capture resolution for CPU OCR without changing OCR semantics."""
