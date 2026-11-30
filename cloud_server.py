@@ -14,7 +14,7 @@ import secrets
 import sqlite3
 import tempfile
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from http.server import ThreadingHTTPServer
 
 import db_schema
@@ -159,7 +159,7 @@ class SnapshotStore:
 
 
 class CloudHandler(server.Handler):
-    server_version = "ParkPulse/11"
+    server_version = "ParkPulse/12"
 
     def setup(self):
         super().setup()
@@ -184,8 +184,23 @@ class CloudHandler(server.Handler):
         return super().json_body()
 
     def browser_gate(self, path, method):
-        if not self.authorized(("admin",)):
-            return self.respond(403,{"error":"Administrator sign-in required for the browser Gate"})
+        # Passwordless classroom kiosk: the random browser capability scopes
+        # transactions only. It is not an administrator account or camera key.
+        kiosk = self.headers.get("X-ParkPulse-Kiosk", "")
+        if not re.fullmatch(r"[a-f0-9-]{36}", kiosk):
+            return self.respond(403, {"error":"Open the Gate kiosk to start a browser session"})
+        self.require_same_origin("/api/gate/browser")
+        prefix = "bk-" + hmac.new(self.server.store.gate_key.encode(), kiosk.encode(), hashlib.sha256).hexdigest()[:24] + "-"
+        conn = server.get_db()
+        def owns(row):
+            return row is not None and row["request_key"].startswith(prefix)
+        def scoped_auth(row):
+            if not owns(row):
+                return None
+            view = server._authorization_view(conn, row)
+            view.pop("student", None)
+            view["requestId"] = view["requestId"][len(prefix):]
+            return view
         target = {"/api/browser-gate/state":"/api/gate/state",
                   "/api/browser-gate/ack":"/api/gate/ack",
                   "/api/browser-gate/cross":"/api/gate/cross",
@@ -197,13 +212,35 @@ class CloudHandler(server.Handler):
         try:
             if method=="POST":
                 self.require_same_origin("/api/gate/browser")
+            if path.endswith("/state"):
+                lane = parse_qs(urlsplit(old_path).query).get("lane", ["entrance"])[0]
+                state = server.build_gate_state(conn, lane)
+                latest = conn.execute(
+                    "SELECT * FROM gate_authorizations WHERE lane=? AND request_key LIKE ? ORDER BY issued_at DESC LIMIT 1",
+                    (lane, prefix+"%")).fetchone()
+                view = scoped_auth(latest)
+                active = state.get("actionableAuthorization")
+                relevant = bool(view and active and view["id"] == active["id"])
+                return self.respond(200, {"lane":lane, "barrier":state["barrier"] if relevant else "closed",
+                    "authorization":view, "authorizationHistory":[view] if view else [],
+                    "canAck":relevant and state["canAck"], "canCross":relevant and state["canCross"]})
+            if path.endswith("/ack"):
+                body=super().json_body()
+                if not isinstance(body,dict):
+                    return self.respond(400,{"error":"Invalid acknowledgment"})
+                row=conn.execute("SELECT a.* FROM gate_commands c JOIN gate_authorizations a ON c.authorization_id=a.id WHERE c.id=?", (body.get("commandId"),)).fetchone()
+                if not owns(row):
+                    return self.respond(403,{"error":"This transaction belongs to another kiosk"})
+                self._browser_body=body
             if path.endswith("/cross"):
                 body=super().json_body()
                 if not isinstance(body,dict):
                     return self.respond(400,{"error":"Invalid crossing"})
-                auth=server.get_db().execute("SELECT status,ack_at FROM gate_authorizations WHERE id=?",
+                auth=conn.execute("SELECT * FROM gate_authorizations WHERE id=?",
                                              (body.get("authorizationId"),)).fetchone()
-                if auth and auth["status"]=="acknowledged" and auth["ack_at"] and server.now_ms()-auth["ack_at"]<5000:
+                if not owns(auth):
+                    return self.respond(403,{"error":"This transaction belongs to another kiosk"})
+                if auth["status"]=="acknowledged" and auth["ack_at"] and server.now_ms()-auth["ack_at"]<5000:
                     return self.respond(409,{"error":"Wait for the five-second simulated crossing countdown"})
                 self._browser_body=body
             if path.endswith("/read"):
@@ -216,12 +253,15 @@ class CloudHandler(server.Handler):
                     return self.respond(400,{"error":"Read a complete three-letter, four-digit plate"})
                 if isinstance(confidence,bool) or not isinstance(confidence,(float,int)) or not .75<=confidence<=1:
                     return self.respond(400,{"error":"OCR confidence too low"})
+                event_id=body.get("eventId")
+                if not isinstance(event_id,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}",event_id):
+                    return self.respond(400,{"error":"Invalid observation identity"})
                 device="CAM-ENTRANCE" if lane=="entrance" else "CAM-EXIT"
                 # A browser observation is operator-authorized evidence, not
                 # cryptographic proof of a physical vehicle. It cannot bypass
                 # the existing enrollment, sticker and allocation checks.
                 self._browser_body={"type":"PLATE_READ","deviceId":device,
-                  "eventId":body.get("eventId"),"observedAt":body.get("observedAt"),
+                  "eventId":prefix+event_id,"observedAt":body.get("observedAt"),
                   "sourceMode":"live","source":"webcam","simulated":False,
                   "sourceRef":"browser-ocr","lane":lane,"plate":plate,"confidence":confidence,
                   "stickerId":body.get("stickerId","")}
@@ -233,7 +273,22 @@ class CloudHandler(server.Handler):
             self.path=target+("?" + suffix if suffix else "")
             if method=="GET":
                 return super().do_GET()
-            return super().do_POST()
+            super().do_POST()
+            if self._response and path.endswith("/read"):
+                status, result = self._response
+                auth_id = result.get("authorizationId")
+                row = conn.execute("SELECT * FROM gate_authorizations WHERE id=?", (auth_id,)).fetchone() if auth_id else None
+                if auth_id and not owns(row):
+                    return self.respond(409, {"error":"Another kiosk is processing this vehicle; wait for the transaction to finish"})
+                safe = {k:result[k] for k in ("ok","authorizationId","reason","detail","display","bay","error") if k in result}
+                if row and owns(row):
+                    view=scoped_auth(row)
+                    if view.get("visitId"):
+                        safe["visit"]={"id":view["visitId"],"bay":view.get("bay")}
+                    if view.get("commandId"):
+                        safe["gate_command"]={"id":view["commandId"]}
+                return self.respond(status,safe)
+            return
         except server.StateError as exc:
             return self.respond(exc.status,{"error":str(exc)})
         finally:
@@ -267,7 +322,7 @@ class CloudHandler(server.Handler):
                 if path.startswith("/api/browser-gate/"):
                     self.browser_gate(path,method)
                 elif path == "/api/health":
-                    self.respond(200, {"status":"ok","version":"11","mode":"cloud","storage":"postgresql-snapshot"})
+                    self.respond(200, {"status":"ok","version":"12","mode":"cloud","storage":"postgresql-snapshot"})
                 elif method == "GET":
                     super(CloudHandler,self).do_GET()
                 else:
@@ -308,7 +363,7 @@ def main():
         store.initialize()
         httpd = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT","10000"))),CloudHandler)
         httpd.store = store
-        print("ParkPulse V11 cloud ready",flush=True)
+        print("ParkPulse V12 cloud ready",flush=True)
         try:
             httpd.serve_forever()
         finally:

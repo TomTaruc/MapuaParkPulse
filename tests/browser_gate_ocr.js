@@ -15,7 +15,7 @@ const server=http.createServer(async(req,res)=>{
  const body=raw?JSON.parse(raw):{};let result,status=200;
  if(url.pathname==='/api/auth/login')result={token:'mock-admin-session'};
  else if(url.pathname==='/api/public/summary')result=summary();
- else if(url.pathname.startsWith('/api/browser-gate/')&&req.headers.authorization!=='Bearer mock-admin-session'){status=403;result={error:'Auth required'}}
+ else if(url.pathname.startsWith('/api/browser-gate/')&&!req.headers['x-parkpulse-kiosk']){status=403;result={error:'Auth required'}}
  else if(url.pathname==='/api/browser-gate/state')result=gate();
  else if(url.pathname==='/api/browser-gate/read'){
   reads++;assert.equal(body.plate,'ABC1234');assert(body.confidence>=.75);assert.equal(body.lane,'entrance');
@@ -59,8 +59,7 @@ const server=http.createServer(async(req,res)=>{
   page.on('pageerror',e=>console.log('page error',e.message));
   page.on('console',m=>{if(m.type()==='error')console.log('console',m.text().slice(0,300))});
   await page.goto('http://127.0.0.1:'+server.address().port+'/gate');
-  await page.locator('#password').fill('mock-password');
-  await page.locator('#signIn button').click();
+  assert.equal(await page.locator('#signIn').count(),0,'Gate must open without sign-in');
   await page.locator('#start').click();
   try{await page.waitForFunction(()=>document.querySelector('#crossing').textContent.includes('Simulated crossing confirmed'),{},{timeout:110000})}
   catch(e){console.log('camera',await page.locator('#cameraStatus').innerText(),'error',await page.locator('#error').innerText(),'decision',await page.locator('#decision').innerText());throw e}
