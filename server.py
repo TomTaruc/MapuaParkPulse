@@ -848,10 +848,10 @@ def join_demo_queue(conn, student):
     if find_active_visit_by_plate(conn,vehicle["plate_normalized"]):
         raise StateError("Vehicle already has an active parking visit",409)
     t = now_ms()
-    conn.execute("""INSERT INTO simulated_arrivals(student_id,plate,arrived_at,expires_at)
+    if conn.execute("""INSERT INTO simulated_arrivals(student_id,plate,arrived_at,expires_at)
                     VALUES (?,?,?,?) ON CONFLICT(student_id) DO NOTHING""",
-                 (student["id"],vehicle["plate_normalized"],t,t+DEMO_QUEUE_TTL_MS))
-    record_demo_queue(conn,"arrival")
+                 (student["id"],vehicle["plate_normalized"],t,t+DEMO_QUEUE_TTL_MS)).rowcount:
+        record_demo_queue(conn,"arrival")
     conn.commit()
 
 
@@ -1069,6 +1069,9 @@ def record_event(
         source_mode = "test"
     t = now_ms()
     event_id = new_id()
+    raw = dict(raw or {})
+    if event_type in ("PARKING_CONFIRMED", "BAY_RELEASED", "BAY_VACANCY", "BAY_OBSERVATION"):
+        raw["confirmedOccupiedAfter"] = compute_bay_counts(conn)["confirmedOccupied"]
     try:
         conn.execute(
             """INSERT INTO events
@@ -2202,6 +2205,7 @@ def _legacy_log(conn: sqlite3.Connection, limit: int = 1500) -> list[dict]:
             "actor": actor,
             "note": note,
             "countAfter": count_after,
+            "confirmedOccupiedAfter": raw.get("confirmedOccupiedAfter"),
             "observationAt": r["observed_at"],
             "visitId": r["visit_id"],
         })
@@ -4453,6 +4457,8 @@ class Handler(BaseHTTPRequestHandler):
                 if a["role"] != "admin":
                     return self.respond(403, {"error": "Administrator access required"})
                 enabled = _strict_bool(body.get("enabled"), "enabled")
+                if _setting_bool(conn, "demo_queue_enabled", False) == (enabled == "true"):
+                    return self.respond(200, {"ok":True})
                 conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('demo_queue_enabled',?)",(enabled,))
                 conn.execute("DELETE FROM simulated_arrivals")
                 record_demo_queue(conn, "enabled" if enabled == "true" else "disabled")
@@ -5119,8 +5125,9 @@ def _reset_demo(conn: sqlite3.Connection):
     for table in ("gate_authorization_events", "gate_commands",
                   "gate_authorizations", "events", "corrections",
                   "flags", "visits", "gate_passes", "queue_observations",
-                  "opening_inventory"):
+                  "opening_inventory", "simulated_arrivals"):
         conn.execute(f"DELETE FROM {table}")
+    conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('demo_queue_enabled','false')")
 
     for i in range(1, 35):
         bay_id = f"S-{i:02d}"
