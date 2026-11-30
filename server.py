@@ -151,6 +151,15 @@ def password_hash(password: str) -> str:
     return salt.hex() + ":" + hashed.hex()
 
 
+def validated_student_password(body):
+    password = body.get("password")
+    if not isinstance(password, str) or not 8 <= len(password) <= 128:
+        raise StateError("Password must contain 8–128 characters")
+    if password != body.get("passwordConfirmation"):
+        raise StateError("Passwords do not match")
+    return password_hash(password)
+
+
 def check_password(password: str, stored: str) -> bool:
     try:
         salt_hex, hash_hex = stored.split(":")
@@ -3668,8 +3677,10 @@ class Handler(BaseHTTPRequestHandler):
                 rows = conn.execute(
                     """SELECT s.*, v.plate_normalized, v.sticker_id,
                               v.sticker_issued, v.sticker_expiry, v.revoked,
-                              CASE WHEN s.account_id IS NULL THEN 0 ELSE 1 END AS account_linked
+                              CASE WHEN s.account_id IS NULL THEN 0 ELSE 1 END AS account_linked,
+                              a.active AS account_active
                        FROM students s LEFT JOIN vehicles v ON s.id = v.student_id
+                       LEFT JOIN accounts a ON a.id=s.account_id
                        ORDER BY s.student_id"""
                 ).fetchall()
                 return self.respond(200, {"students": [dict(r) for r in rows]})
@@ -4634,12 +4645,25 @@ class Handler(BaseHTTPRequestHandler):
                                 })
                         t = now_ms()
                         student_id = new_id()
+                        account_id = None
+                        # Legacy registry-only clients remain supported; the V9 UI
+                        # always supplies the two password fields.
+                        if "password" in body or "passwordConfirmation" in body:
+                            digest = validated_student_password(body)
+                            if conn.execute("SELECT 1 FROM accounts WHERE username=? COLLATE NOCASE", (sid,)).fetchone():
+                                return self.respond(409, {"error": "Username already exists"})
+                            account_id = new_id()
+                            conn.execute(
+                                """INSERT INTO accounts (id,username,name,role,password_hash,active,created_at,updated_at)
+                                   VALUES (?,?,?,'student',?,1,?,?)""",
+                                (account_id, sid, name, digest, t, t),
+                            )
                         conn.execute(
                             """INSERT INTO students
-                               (id, student_id, name, enrollment_status, effective_from,
+                               (id, student_id, account_id, name, enrollment_status, effective_from,
                                 effective_to, created_at, updated_at)
-                               VALUES (?, ?, ?, 'active', ?, ?, ?, ?)""",
-                            (student_id, sid, name, effective_from, effective_to, t, t),
+                               VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?)""",
+                            (student_id, sid, account_id, name, effective_from, effective_to, t, t),
                         )
                         if plate:
                             conn.execute(
@@ -4649,9 +4673,41 @@ class Handler(BaseHTTPRequestHandler):
                                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                                 (new_id(), student_id, plate, sticker, issued, expiry, t, t),
                             )
+                        record_event(conn, "REGISTRY_CREATED", "manual", status="created",
+                                     raw={"studentId": sid, "actor": a["username"], "accountLinked": bool(account_id)})
                         bump_revision(conn)
                         conn.commit()
                         return self.respond(201, {"ok": True, "studentId": student_id})
+                    if action in ("password", "account-status"):
+                        student = conn.execute("SELECT * FROM students WHERE id=?", (body.get("id"),)).fetchone()
+                        if not student:
+                            return self.respond(404, {"error": "Student record not found"})
+                        account_id = student["account_id"]
+                        t = now_ms()
+                        if action == "password":
+                            digest = validated_student_password(body)
+                            if account_id:
+                                conn.execute("UPDATE accounts SET password_hash=?, updated_at=? WHERE id=? AND role='student'",
+                                             (digest, t, account_id))
+                            else:
+                                account_id = new_id()
+                                conn.execute("""INSERT INTO accounts (id,username,name,role,password_hash,active,created_at,updated_at)
+                                                VALUES (?,?,?,'student',?,1,?,?)""",
+                                             (account_id, student["student_id"], student["name"], digest, t, t))
+                                conn.execute("UPDATE students SET account_id=?, updated_at=? WHERE id=?",
+                                             (account_id, t, student["id"]))
+                        else:
+                            if not account_id:
+                                return self.respond(400, {"error": "Create a login account first"})
+                            active = int(_strict_bool(body.get("active"), "active") == "true")
+                            conn.execute("UPDATE accounts SET active=?, updated_at=? WHERE id=? AND role='student'",
+                                         (active, t, account_id))
+                        conn.execute("DELETE FROM sessions WHERE account_id=?", (account_id,))
+                        record_event(conn, "REGISTRY_ACCOUNT", "manual", status=action,
+                                     raw={"studentId": student["student_id"], "actor": a["username"]})
+                        bump_revision(conn)
+                        conn.commit()
+                        return self.respond(200, {"ok": True})
                     if action == "update":
                         record_id = body.get("id")
                         if not record_id:
@@ -4775,11 +4831,17 @@ class Handler(BaseHTTPRequestHandler):
                                      vehicle_updates.get("revoked", 0), t, t),
                                 )
                         if updates or vehicle_supplied:
+                            if "name" in updates and existing["account_id"]:
+                                conn.execute("UPDATE accounts SET name=?, updated_at=? WHERE id=?",
+                                             (updates["name"], now_ms(), existing["account_id"]))
+                            record_event(conn, "REGISTRY_UPDATED", "manual", status="updated",
+                                         raw={"studentId": existing["student_id"], "actor": a["username"]})
                             bump_revision(conn)
                             conn.commit()
                         return self.respond(200, {"ok": True})
                     return self.respond(400, {"error": "Unknown student action"})
                 except StateError as exc:
+                    conn.rollback()
                     return self.respond(exc.status, {"error": str(exc)})
 
             if path == "/api/admin/cameras":
