@@ -907,8 +907,16 @@ async function main() {
     // on an already-open kiosk: no manual plate entry and no second approval.
     const liveRun = Date.now();
     const live = await openPage(context, "gate-live@1280x850");
+    await live.addInitScript(() => {
+      window.v9Spoken = [];
+      Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+        cancel(){}, speak(utterance){ window.v9Spoken.push(utterance.text); }
+      }});
+      window.SpeechSynthesisUtterance = class { constructor(text){this.text=text;} };
+    });
     await live.goto(base + "/gate", { waitUntil: "domcontentloaded" });
     await live.locator("#ackBtn").waitFor({ timeout: 15000 });
+    const entryStart = Date.now();
     const entryEvent = await sendCameraEvent(
       "DEF5678", "entrance", "browser-live-entry-" + liveRun
     );
@@ -920,6 +928,10 @@ async function main() {
         status.includes("Recognition evidence remains live OCR") &&
         result.includes("DEF5678");
     }, null, { timeout: 20000 });
+    assert(Date.now() - entryStart >= 4900, "V9 live crossing must wait five seconds");
+    const spokenEntry = await live.evaluate(() => window.v9Spoken.filter(x => x.includes("Please proceed to parking slot")));
+    assert.equal(spokenEntry.length, 1, "Entry announcement should be spoken exactly once");
+    assert.match(spokenEntry[0], /S \d{2}/, "Entry announcement must include the assigned slot");
     assert((await live.locator("#result").innerText()).includes("Assigned slot"),
       "Live authorization must auto-assign a parking bay");
     assert.equal(await live.locator("#autoCamera").innerText(), "webcam", "Camera/source must show the live source");
