@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     region: singapore
-    buildCommand: pip install -r requirements-cloud.txt
+    buildCommand: pip install -r requirements-cloud.txt && python ocr_assets.py
     startCommand: python cloud_server.py
     healthCheckPath: /api/health
     envVars:

@@ -1,17 +1,45 @@
-<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; img-src data: blob:;"></head><body><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script><script>
-let worker=null,busy=false;
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob:; img-src data: blob:;"></head><body><script>
+'use strict';
+const base=location.origin+'/ocr-assets/v1/';
+let worker=null,busy=false,library=null;
+const reply=(id,payload)=>parent.postMessage({id,...payload},location.origin);
+function loadLibrary(){
+ if(window.Tesseract)return Promise.resolve();
+ if(library)return library;
+ library=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src=base+'engine/dist/tesseract.min.js';
+  script.onload=()=>window.Tesseract?resolve():reject(Error('OCR library did not initialize'));
+  script.onerror=()=>reject(Error('Unable to download OCR library from ParkPulse'));
+  document.head.append(script);
+ });
+ return library;
+}
 addEventListener('message',async e=>{
- if(e.source!==parent||!e.data||!['init','read'].includes(e.data.op)||busy)return;
- busy=true;const id=e.data.id;
+ if(e.source!==parent||e.origin!==location.origin||!e.data||!['init','read'].includes(e.data.op))return;
+ const id=e.data.id;
+ if(busy){reply(id,{error:'OCR engine is busy'});return}
+ busy=true;
  try{
   if(e.data.op==='init'){
-   if(!worker){worker=await Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',cacheMethod:'none'});await worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',tessedit_pageseg_mode:'7'});}
-   parent.postMessage({id,ready:true},'*');
+   if(!worker){
+    reply(id,{progress:'Loading OCR library'});
+    await loadLibrary();
+    let fail;
+    const failure=new Promise((_,reject)=>{fail=reject});
+    worker=await Promise.race([Tesseract.createWorker('eng',1,{
+      workerPath:base+'engine/dist/worker.min.js',corePath:base+'core',
+      langPath:base+'lang/4.0.0_best_int',workerBlobURL:false,
+      logger:m=>{if(m.status)reply(id,{progress:m.status,percent:Number.isFinite(m.progress)?Math.round(m.progress*100):null})},
+      errorHandler:e=>fail(Error(String(e?.message||e)))
+    }),failure]);
+    await worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',tessedit_pageseg_mode:'7'});
+   }
+   reply(id,{ready:true});
   }else{
    if(!worker||typeof e.data.image!=='string'||!e.data.image.startsWith('data:image/png;base64,')||e.data.image.length>1500000)throw Error('OCR not ready');
    const {data}=await worker.recognize(e.data.image);
-   parent.postMessage({id,text:data.text,confidence:data.confidence},'*');
+   reply(id,{text:data.text,confidence:data.confidence});
   }
- }catch(e){parent.postMessage({id,error:String(e.message||e)},'*')}finally{busy=false}
+ }catch(e){reply(id,{error:String(e.message||e)})}finally{busy=false}
 });
 </script></body></html>

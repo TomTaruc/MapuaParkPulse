@@ -18,18 +18,20 @@ function ocr(op,image,timeout=90000){
  return new Promise((resolve,reject)=>{
   const id=++ocrSeq;const timer=setTimeout(()=>{if(ocrPending?.id===id)ocrPending=null;reject(Error('OCR timed out; restart camera or use backup'))},timeout);
   ocrPending={id,resolve:v=>{clearTimeout(timer);resolve(v)},reject:e=>{clearTimeout(timer);reject(e)}};
-  $('ocrFrame').contentWindow.postMessage({id,op,image},'*');
+  $('ocrFrame').contentWindow.postMessage({id,op,image},location.origin);
  });
 }
-window.addEventListener('message',e=>{if(e.source!==$('ocrFrame').contentWindow||!ocrPending||e.data?.id!==ocrPending.id)return;const pending=ocrPending;ocrPending=null;e.data.error?pending.reject(Error(e.data.error)):pending.resolve(e.data)});
-async function prepareOcr(){
+window.addEventListener('message',e=>{if(e.source!==$('ocrFrame').contentWindow||e.origin!==location.origin||!ocrPending||e.data?.id!==ocrPending.id)return;if(e.data.progress){if(starting)$('cameraStatus').textContent='OCR · '+e.data.progress+(Number.isFinite(e.data.percent)?' '+e.data.percent+'%':'');return}const pending=ocrPending;ocrPending=null;e.data.error?pending.reject(Error(e.data.error)):pending.resolve(e.data)});
+async function prepareOcr(run){
  if(frameReady)return;
- await new Promise((resolve,reject)=>{const f=$('ocrFrame');const timer=setTimeout(()=>reject(Error('OCR frame failed to load')),20000);f.onload=()=>{clearTimeout(timer);resolve()};f.src='/browser-ocr-frame'});
- await ocr('init');frameReady=true;
+ const f=$('ocrFrame');
+ await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{f.onload=null;reject(Error('OCR frame failed to load'))},20000);f.onload=()=>{clearTimeout(timer);f.onload=null;resolve()};f.src='/browser-ocr-frame?attempt='+run+'-'+Date.now()});
+ if(run!==epoch)throw Error('Camera stopped');
+ await ocr('init',null,120000);if(run!==epoch)throw Error('Camera stopped');frameReady=true;
 }
 function capture(){
  const video=$('video'),canvas=$('crop');const sw=video.videoWidth,sh=video.videoHeight;if(!sw||!sh)return null;
- const x=Math.floor(sw*.08),y=Math.floor(sh*.32),cw=Math.floor(sw*.84),ch=Math.floor(sh*.36);
+ const x=Math.floor(sw*.08),y=Math.floor(sh*.23),cw=Math.floor(sw*.84),ch=Math.floor(sh*.54);
  canvas.width=Math.min(1000,Math.max(500,cw));canvas.height=Math.round(canvas.width*ch/cw);
  const ctx=canvas.getContext('2d');ctx.drawImage(video,x,y,cw,ch,0,0,canvas.width,canvas.height);
  const image=ctx.getImageData(0,0,canvas.width,canvas.height);for(let i=0;i<image.data.length;i+=4){const gray=.299*image.data[i]+.587*image.data[i+1]+.114*image.data[i+2];image.data[i]=image.data[i+1]=image.data[i+2]=gray}ctx.putImageData(image,0,0);return canvas.toDataURL('image/png');
@@ -66,9 +68,9 @@ async function recognitionLoop(run){
    const result=await ocr('read',image,25000);
    if(!running||run!==epoch)return;
    const read=readPlate(result);
-   $('cameraStatus').textContent=latched?'Plate processed — remove it from view':read?'Plate confirmed: '+read.plate:'Scanning for a clear plate…';
+   $('cameraStatus').textContent=latched?'Plate processed — remove it from view':read?'Plate confirmed: '+read.plate:result.text?.trim()?'Checking '+String(result.text).trim().slice(0,20)+' ('+Math.round(Number(result.confidence)||0)+'%)':'Scanning for a clear plate…';
    if(read)await submit(read,run);
-  }catch(e){if(run!==epoch)return;error(e.message);frameReady=false;stopCamera();return}
+  }catch(e){if(run!==epoch)return;frameReady=false;stopCamera();$('cameraStatus').textContent='OCR/camera failed — press Start camera to retry';error(e.message);return}
   await wait(250);
  }
 }
@@ -81,7 +83,7 @@ async function startCamera(){
   if(run!==epoch){captureStream.getTracks().forEach(t=>t.stop());return}
   stream=captureStream;$('video').srcObject=stream;await $('video').play();
   if($('video').videoWidth&&$('video').videoHeight)$('video').parentElement.style.aspectRatio=$('video').videoWidth+'/'+$('video').videoHeight;
-  $('cameraStatus').textContent='Camera connected · loading OCR model…';await prepareOcr();
+  $('cameraStatus').textContent='Camera connected · loading OCR model…';await prepareOcr(run);
   if(run!==epoch)return;
   running=true;starting=false;resetPresence();$('cameraStatus').textContent='Ready';recognitionLoop(run);
  }catch(e){if(run===epoch){error(e.message);frameReady=false;stopCamera()}}

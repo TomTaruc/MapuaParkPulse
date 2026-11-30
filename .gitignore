@@ -58,3 +58,6 @@ Thumbs.db
 .coverage
 coverage.xml
 htmlcov/
+
+# Pinned browser OCR assets, fetched during build or on first use
+.ocr-assets/

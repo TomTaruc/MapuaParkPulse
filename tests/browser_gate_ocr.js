@@ -11,6 +11,11 @@ const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
  const file={'/gate':'cloud_gate.html','/browser-ocr-frame':'browser_ocr_frame.html','/browser-gate.js':'browser_gate.js'}[url.pathname];
  if(file){res.writeHead(200,{'Content-Type':file.endsWith('.js')?'application/javascript':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(ROOT,file)))}
+ const mapping=[['/ocr-assets/v1/engine/','node_modules/tesseract.js/'],['/ocr-assets/v1/core/','node_modules/tesseract.js-core/'],['/ocr-assets/v1/lang/','node_modules/@tesseract.js-data/eng/']].find(([prefix])=>url.pathname.startsWith(prefix));
+ if(mapping){const suffix=url.pathname.slice(mapping[0].length);const asset=path.join(ROOT,mapping[1],suffix);
+  if(!fs.existsSync(asset)||!fs.statSync(asset).isFile()){res.writeHead(404);return res.end()}
+  res.writeHead(200,{'Content-Type':suffix.endsWith('.js')?'application/javascript':suffix.endsWith('.wasm')?'application/wasm':'application/octet-stream'});return res.end(fs.readFileSync(asset))}
+
  let raw='';for await(const chunk of req)raw+=chunk;
  const body=raw?JSON.parse(raw):{};let result,status=200;
  if(url.pathname==='/api/auth/login')result={token:'mock-admin-session'};
@@ -32,17 +37,8 @@ const server=http.createServer(async(req,res)=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
   const context=await browser.newContext();
-  // Use exact npm package bytes rather than depending on live CDN availability.
-  await context.route('https://cdn.jsdelivr.net/npm/**',async route=>{
-   const pathname=new URL(route.request().url()).pathname;
-   const mappings=[['/npm/tesseract.js@5.1.1/','node_modules/tesseract.js/'],['/npm/tesseract.js-core@5.1.1/','node_modules/tesseract.js-core/'],['/npm/@tesseract.js-data/eng@1.0.0/','node_modules/@tesseract.js-data/eng/']];
-   const match=mappings.find(([prefix])=>pathname.startsWith(prefix));
-   if(!match)return route.abort();
-   const suffix=pathname.slice(match[0].length);
-   const target=path.join(ROOT,match[1],suffix);
-   if(!fs.existsSync(target)||!fs.statSync(target).isFile())return route.abort();
-   await route.fulfill({status:200,headers:{'access-control-allow-origin':'*','content-type':suffix.endsWith('.js')?'application/javascript':suffix.endsWith('.wasm')?'application/wasm':'application/octet-stream'},body:fs.readFileSync(target)});
-  });
+  // The browser must work without any third-party CDN access.
+  await context.route('https://**/*',route=>route.abort());
   await context.addInitScript(()=>{
    if(window!==window.top)return;
    window.mockSpoken=[];
@@ -71,6 +67,6 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(speech.filter(x=>x.includes('Please proceed to parking slot S 11')).length,1);
   await page.locator('#stop').click();
   assert.equal(await page.locator('#cameraStatus').innerText(),'Camera stopped');
-  console.log('PASS V11 browser Gate: real OCR on synthetic frames, authorization, crossing delay, speech and continuous plate deduplication');
+  console.log('PASS V12 self-hosted browser Gate: real OCR on synthetic frames, authorization, crossing delay, speech and continuous plate deduplication');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
