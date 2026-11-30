@@ -856,11 +856,11 @@ class VisionWorkerAudit(unittest.TestCase):
     def test_failed_send_is_retried_with_the_same_event_id(self):
         pipeline = vision_worker.VisionPipeline({
             **self.config, "mode": "live", "detection_mode": "paper",
-            "paper_confirm_frames": 1, "frame_stride": 1, "max_frames": 2,
+            "paper_confirm_frames": 1, "frame_stride": 1, "max_frames": 1,
             "source": "webcam:0",
         })
         pipeline._ocr_reader = FakeOCRReader([([], "ABC1234", 0.95)])
-        capture = FakeCapture(frames=[self.make_frame(), self.make_frame()])
+        capture = FakeCapture(frames=[self.make_frame()])
         captured = []
 
         def flaky_urlopen(request, timeout=None):
@@ -874,7 +874,7 @@ class VisionWorkerAudit(unittest.TestCase):
             self.assertTrue(pipeline.run_entrance_loop("webcam:0"))
         payloads = [json.loads(request.data.decode("utf-8")) for request in captured]
         self.assertEqual(len(payloads), 2)
-        self.assertEqual(payloads[0]["eventId"], payloads[1]["eventId"])
+        self.assertEqual(payloads[0], payloads[1])
         self.assertEqual(payloads[0]["source"], "webcam")
         self.assertTrue(all(isinstance(p["observedAt"], int) for p in payloads))
         self.assertTrue(capture.released)
@@ -1807,14 +1807,9 @@ class VisionWorkerV6Audit(unittest.TestCase):
         first = vision_worker.DetectionResult(
             plate="ABC1234", confidence=0.95, frame_time=999.0,
         )
-        # The second reading finishes much later and carries a post-OCR time.
-        late = vision_worker.DetectionResult(
-            plate="ABC1234", confidence=0.95, frame_time=time.time(),
-        )
         with patch("urllib.request.urlopen", side_effect=flaky), \
              contextlib.redirect_stdout(io.StringIO()):
             pipeline._deliver_results([first], 1_700_000_000.25)
-            pipeline._deliver_results([late], 1_900_000_000.25)
 
         self.assertEqual(len(captured), 2)
         self.assertTrue(all(payload["eventId"] == event_id for payload in captured))
@@ -1823,6 +1818,46 @@ class VisionWorkerV6Audit(unittest.TestCase):
         ))
         self.assertTrue(all(payload["plate"] == "ABC1234" for payload in captured))
         self.assertEqual(self.read_status()["state"], "access_granted")
+
+    def test_delivery_retries_malformed_response_without_new_detection(self):
+        pipeline = self.new_pipeline(max_delivery_attempts=2, delivery_retry_delay_s=0)
+        self.assertTrue(pipeline._should_send_plate("ABC1234", 0.95))
+        captured = []
+
+        def respond(request, timeout=None):
+            captured.append(json.loads(request.data.decode("utf-8")))
+            if len(captured) == 1:
+                return FakeResponse(b'{"unexpected": true}')
+            return FakeResponse(b'{"ok": false, "reason": "LANE_BUSY"}')
+
+        result = vision_worker.DetectionResult(plate="ABC1234", confidence=0.95)
+        with patch("urllib.request.urlopen", side_effect=respond):
+            pipeline._deliver_results([result], 1_700_000_000.25)
+        self.assertEqual(len(captured), 2)
+        self.assertEqual(captured[0], captured[1])
+        self.assertIn("ABC1234", pipeline.last_plate_read)
+        self.assertEqual(self.read_status()["state"], "access_denied")
+        self.assertFalse(pipeline._pending_observations)
+
+    def test_delivery_exhausts_retry_budget_without_new_detection(self):
+        pipeline = self.new_pipeline(max_delivery_attempts=2, delivery_retry_delay_s=0)
+        self.assertTrue(pipeline._should_send_plate("ABC1234", 0.95))
+        captured = []
+
+        def offline(request, timeout=None):
+            captured.append(json.loads(request.data.decode("utf-8")))
+            raise urllib.error.URLError("offline")
+
+        result = vision_worker.DetectionResult(plate="ABC1234", confidence=0.95)
+        with patch("urllib.request.urlopen", side_effect=offline):
+            pipeline._deliver_results([result], 1_700_000_000.25)
+        self.assertEqual(len(captured), 2)
+        self.assertEqual(captured[0], captured[1])
+        self.assertNotIn("ABC1234", pipeline.last_plate_read)
+        self.assertFalse(pipeline._pending_observations)
+        self.assertNotIn("ABC1234", pipeline._pending_event_ids)
+        self.assertFalse(pipeline._should_send_plate("ABC1234", 0.95))
+        self.assertEqual(self.read_status()["state"], "server_communication_error")
 
     # ── Server-manager stop-file lifecycle ────────────────────────────────────
 

@@ -806,11 +806,13 @@ async function main() {
       reconnectRunning = false;
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
     });
-    await camReconnect.route("**/api/gate/camera/preview.mjpg*", route => {
+    await camReconnect.route("**/api/gate/camera/preview.mjpg*", async route => {
       reconnectPreviewRequests += 1;
       if (reconnectPreviewRequests === 1) {
         return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "No fresh camera frame is available" }) });
       }
+      // Span multiple status polls: a pending same-session request must survive.
+      await wait(1800);
       return route.fulfill({
         status: 200,
         contentType: `multipart/x-mixed-replace; boundary=${previewBoundary}`,
@@ -824,7 +826,7 @@ async function main() {
       return img && !img.hidden && img.complete && img.naturalWidth > 0;
     }, null, { timeout: 15000 });
     assert.equal(reconnectStarts, 1, "Preview recovery must not restart the worker");
-    assert(reconnectPreviewRequests >= 2, "Preview should retry after initial 503");
+    assert.equal(reconnectPreviewRequests, 2, "Retry once after 503; polling must not abort an in-progress preview");
     assert.equal(await camReconnect.locator("#cameraStreamState").innerText(), "Connected");
     await camReconnect.close();
 

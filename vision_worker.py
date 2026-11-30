@@ -1089,10 +1089,11 @@ class VisionPipeline:
                 )
             else:
                 self.delivery_error = ""
-            self._pending_observations.pop(event_id, None)
-            key = self._stable_event_keys.pop(event_id, None)
-            if key:
-                self._stable_observations.pop(key, None)
+            if self._delivered_decision(response) is not None:
+                self._pending_observations.pop(event_id, None)
+                key = self._stable_event_keys.pop(event_id, None)
+                if key:
+                    self._stable_observations.pop(key, None)
         elif not self.configuration_error:
             self.delivery_error = failure_reason or "no server decision received"
         return response
@@ -1613,7 +1614,8 @@ class VisionPipeline:
                 # Let the previous observation commit its bounded retry state
                 # before the next analyzer call; HTTP waits never touch the
                 # capture thread or its preview pump.
-                self._wait_for_delivery_idle()
+                while not self._stop_event.is_set() and not self._wait_for_delivery_idle():
+                    pass
                 if self._stop_event.is_set():
                     self._clear_ocr_busy()
                     break
@@ -1688,8 +1690,25 @@ class VisionPipeline:
                 # finish much later and must never rewrite it.
                 "observedAt": self._observed_at_ms(captured_at),
             }
-            response = self.send_event(event)
-            delivered = self._send_succeeded(response)
+            # Retry the immutable observation on the delivery thread; never
+            # require another OCR frame to complete a bounded transport retry.
+            response = None
+            delivered = False
+            for attempt in range(self.max_delivery_attempts):
+                if self._stop_event.is_set():
+                    break
+                response = self.send_event(event)
+                delivered = self._delivered_decision(response) is not None
+                if delivered or self.configuration_error:
+                    break
+                if attempt + 1 < self.max_delivery_attempts:
+                    if self._stop_event.wait(self.delivery_retry_delay_s):
+                        break
+            if not delivered:
+                # The delivery loop owns the complete retry budget. Drop the
+                # frozen observation and apply cooldown after final failure.
+                with self._ocr_state_lock:
+                    self._delivery_attempts[result.plate] = self.max_delivery_attempts - 1
             self.record_send_result(result.plate, delivered)
             if self.configuration_error:
                 self._set_status(
@@ -1731,7 +1750,7 @@ class VisionPipeline:
                 )
             print(
                 f"[VISION] Plate {result.plate} conf={result.confidence:.2f} -> "
-                f"{(response or {}).get('reason', (response or {}).get('ok'))}"
+                f"{self._decision_summary(response) if delivered else 'DELIVERY FAILED'}"
             )
 
     def _delivery_worker(self):

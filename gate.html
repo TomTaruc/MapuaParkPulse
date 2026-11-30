@@ -309,11 +309,12 @@ const CAMERA_POLL_IDLE_MS = 1500;
 const CAMERA_STALE_MS = 5000;
 const CAMERA_RECONNECT_BASE_MS = 1000;
 const CAMERA_RECONNECT_MAX_MS = 8000;
+const CAMERA_PREVIEW_TIMEOUT_MS = 10000;
 const camera = {
   running: false, timer: null, polling: false, commandBusy: false,
   status: null, devices: [], streamUrl: null, blockedUrl: null,
   imgError: false, failedUrl: null, requestedMode: null, commandChain: Promise.resolve(),
-  previewConnected: false, previewLoading: false, reconnectTimer: null,
+  previewConnected: false, previewLoading: false, previewStartedAt: 0, reconnectTimer: null,
   reconnectAttempt: 0, nextReconnectAt: 0, reconnectReason: ''
 };
 
@@ -478,6 +479,7 @@ function clearCameraPreview(message) {
   camera.streamUrl = null;
   camera.previewConnected = false;
   camera.previewLoading = false;
+  camera.previewStartedAt = 0;
 }
 
 function clearCameraEvidence() {
@@ -598,6 +600,13 @@ function renderCamera(status) {
     clearCameraPreview('No local preview while the camera is stopped.');
     setCameraError(error);
   } else {
+    const samePending = !!(url && camera.previewLoading && camera.streamUrl === url);
+    const timedOut = samePending && Date.now() - camera.previewStartedAt >= CAMERA_PREVIEW_TIMEOUT_MS;
+    if (timedOut) {
+      camera.imgError = true;
+      camera.failedUrl = url;
+      camera.reconnectReason = 'Local preview connection timed out.';
+    }
     const previewFailure = camera.imgError || (url && camera.failedUrl === url) || (url && camera.blockedUrl === url);
     const hasLivePreview = !!(url && camera.previewConnected && camera.streamUrl === url && !stale && !error && !previewFailure);
     const disconnected = !!(error || stale || previewFailure || !url);
@@ -616,7 +625,10 @@ function renderCamera(status) {
         : previewFailure ? (camera.reconnectReason || 'Preview stream ended; no live frames available.')
         : 'Connecting to local preview…');
       setText('cameraStreamState', disconnected ? 'Disconnected' : 'Connecting…');
-      clearCameraPreview(disconnected ? 'Preview disconnected — reconnecting…' : 'Connecting to local preview…');
+      // Polling must not cancel a healthy request that has not decoded its first frame.
+      if (disconnected || !samePending) {
+        clearCameraPreview(disconnected ? 'Preview disconnected — reconnecting…' : 'Connecting to local preview…');
+      }
       if (disconnected) {
         if (url) camera.blockedUrl = url;
         setCameraError(reason);
@@ -628,6 +640,7 @@ function renderCamera(status) {
       // connected state is set by the image load event, never by status alone.
       if (url && !camera.reconnectTimer && !camera.previewLoading && camera.streamUrl !== url && !previewFailure) {
         camera.previewLoading = true;
+        camera.previewStartedAt = Date.now();
         camera.streamUrl = url;
         img.src = url;
       }
@@ -1481,7 +1494,7 @@ el('cameraLaneSelect').addEventListener('change', event => setLane(event.target.
 el('cameraStartBtn').addEventListener('click', () => queueCameraCommand(() => startCamera(state.lane)));
 el('cameraStopBtn').addEventListener('click', () => queueCameraCommand(stopCamera));
 el('cameraPreview').addEventListener('load', () => {
-  if (!camera.running) return;
+  if (!camera.running || !camera.streamUrl || !el('cameraPreview').hasAttribute('src')) return;
   camera.previewConnected = true;
   camera.previewLoading = false;
   camera.imgError = false;
@@ -1491,6 +1504,7 @@ el('cameraPreview').addEventListener('load', () => {
   renderCamera(camera.status);
 });
 el('cameraPreview').addEventListener('error', () => {
+  if (!camera.running || !camera.streamUrl || !el('cameraPreview').hasAttribute('src')) return;
   camera.previewConnected = false;
   camera.previewLoading = false;
   camera.imgError = true;
