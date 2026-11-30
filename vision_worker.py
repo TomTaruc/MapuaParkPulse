@@ -54,14 +54,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+# Keep NumPy available independently of OpenCV. The deterministic tests
+# replace the optional OpenCV implementation but still use real arrays.
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
 try:
     import cv2
-    import numpy as np
-    HAS_VISION = True
 except ImportError:
-    HAS_VISION = False
     cv2 = None
-    np = None
+
+HAS_VISION = cv2 is not None and np is not None
 
 try:
     from ultralytics import YOLO
