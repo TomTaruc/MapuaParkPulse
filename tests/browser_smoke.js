@@ -440,6 +440,18 @@ async function main() {
     await admin.locator('[data-action="create-student"]').click();
     await admin.waitForFunction(() => [...document.querySelectorAll("#app table tbody tr")].some(row => row.textContent.includes("202600011")), null, { timeout: 15000 });
     assert.equal(await admin.locator("#unsavedBadge").count(), 0, "Saving must clear unsaved state");
+    // V12: exercise the actual reset control and verify the resulting credential.
+    const editor=admin.locator(".registry-edit").filter({hasText:"Manage record · 202600011"});
+    await editor.locator("summary").click();
+    await editor.locator("input[id^='reset-']").fill("V12RegistryReset#26");
+    await editor.locator("input[id^='confirm-']").fill("V12RegistryReset#26");
+    const resetResponse=admin.waitForResponse(r=>r.url().endsWith("/api/admin/students")&&r.request().method()==="POST");
+    await editor.locator('[data-action="student-password"]').click();
+    assert.equal((await resetResponse).status(),200,"Registry password reset must succeed");
+    const resetPage=await context.newPage();
+    await login(resetPage,"/student","202600011","V12RegistryReset#26");
+    await resetPage.locator(".big-number").waitFor({timeout:15000});
+    await resetPage.close();
     await admin.locator('[data-admin="cameras"]').first().click();
     await admin.waitForFunction(() => document.body.innerText.includes("CAM-ENTRANCE"), null, { timeout: 15000 });
     await admin.locator('[data-admin="visits"]').first().click();

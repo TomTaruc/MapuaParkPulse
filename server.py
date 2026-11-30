@@ -4840,8 +4840,15 @@ class Handler(BaseHTTPRequestHandler):
                         if action == "password":
                             digest = validated_student_password(body)
                             if account_id:
-                                conn.execute("UPDATE accounts SET password_hash=?, updated_at=? WHERE id=? AND role='student'",
-                                             (digest, t, account_id))
+                                account = conn.execute("SELECT * FROM accounts WHERE id=?", (account_id,)).fetchone()
+                                if not account or account["role"] != "student":
+                                    raise StateError("Student login link is invalid; contact the administrator", 409)
+                                if account["username"].casefold() != student["student_id"].casefold():
+                                    conflict = conn.execute("SELECT id FROM accounts WHERE username=? COLLATE NOCASE AND id<>?", (student["student_id"], account_id)).fetchone()
+                                    if conflict:
+                                        raise StateError("Student number is already used by another login", 409)
+                                conn.execute("UPDATE accounts SET username=?, password_hash=?, active=1, updated_at=? WHERE id=? AND role='student'",
+                                             (student["student_id"], digest, t, account_id))
                             else:
                                 account_id = new_id()
                                 conn.execute("""INSERT INTO accounts (id,username,name,role,password_hash,active,created_at,updated_at)
@@ -4855,12 +4862,19 @@ class Handler(BaseHTTPRequestHandler):
                             active = int(_strict_bool(body.get("active"), "active") == "true")
                             conn.execute("UPDATE accounts SET active=?, updated_at=? WHERE id=? AND role='student'",
                                          (active, t, account_id))
+                        if action == "password":
+                            verified = conn.execute("SELECT * FROM accounts WHERE id=? AND role='student'", (account_id,)).fetchone()
+                            if not verified or not verified["active"] or verified["username"].casefold() != student["student_id"].casefold() or not check_password(body["password"], verified["password_hash"]):
+                                raise StateError("Unable to verify student login update", 409)
+                            for failure_key in list(LOGIN_FAILURES):
+                                if failure_key[1] == student["student_id"].lower():
+                                    LOGIN_FAILURES.pop(failure_key, None)
                         conn.execute("DELETE FROM sessions WHERE account_id=?", (account_id,))
                         record_event(conn, "REGISTRY_ACCOUNT", "manual", status=action,
                                      raw={"studentId": student["student_id"], "actor": a["username"]})
                         bump_revision(conn)
                         conn.commit()
-                        return self.respond(200, {"ok": True})
+                        return self.respond(200, {"ok": True, "username": student["student_id"], "accountActive": bool(conn.execute("SELECT active FROM accounts WHERE id=?", (account_id,)).fetchone()["active"])})
                     if action == "update":
                         record_id = body.get("id")
                         if not record_id:

@@ -1,10 +1,11 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let token='',stream=null,running=false,starting=false,epoch=0,frameReady=false,ocrSeq=0,ocrPending=null,polling=false,submitting=false,owned=null,submitted=null,ackSeen=0,completed=false,crossing=false,candidate='',candidateCount=0,blankReads=0,latched=false,spoken=new Set();
+let token=crypto.randomUUID();try{token=sessionStorage.getItem('parkpulse-kiosk-v12')||token;sessionStorage.setItem('parkpulse-kiosk-v12',token)}catch(_){}
+let stream=null,running=false,starting=false,epoch=0,frameReady=false,ocrSeq=0,ocrPending=null,polling=false,submitting=false,owned=null,submitted=null,ackSeen=0,completed=false,crossing=false,candidate='',candidateCount=0,blankReads=0,latched=false,spoken=new Set();
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function error(msg){$('error').textContent=msg||''}
 async function api(path,body){
- const res=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const res=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(path.startsWith('/api/browser-gate/')?{'X-ParkPulse-Kiosk':token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
  let result;try{result=await res.json()}catch(_){throw Error('Server unavailable')}
  if(!res.ok && !result.authorizationId){const e=Error(result.error||result.detail||('HTTP '+res.status));e.status=res.status;throw e;}
  return result;
@@ -96,7 +97,7 @@ async function poll(){
   $('inside').textContent=counts.vehiclesInside??summary.vehiclesInside??'—';
   if(lane!==$('lane').value)return;
   const auth=gate.authorization;
-  if(!owned&&submitted&&auth?.requestId===submitted.eventId&&auth.decision==='approved'&&['pending','acknowledged'].includes(auth.status)){owned=auth.id;ackSeen=0;completed=false;$('lane').disabled=true}
+  if(!owned&&auth?.decision==='approved'&&['pending','acknowledged'].includes(auth.status)&&(!submitted||auth.requestId===submitted.eventId)){owned=auth.id;ackSeen=0;completed=false;latched=true;$('lane').disabled=true}
   const relevant=owned&&auth?.id===owned;
   if(owned&&!relevant){
    const old=gate.authorizationHistory?.find(item=>item.id===owned);
@@ -121,12 +122,11 @@ async function poll(){
    const remaining=Math.max(0,5000-(performance.now()-ackSeen));$('crossing').textContent=remaining?'Automatic crossing in '+Math.ceil(remaining/1000)+' seconds':'Confirming simulated crossing…';
    if(!remaining&&!crossing){crossing=true;try{const result=await api('/api/browser-gate/cross',{visitId:auth.visitId,direction:lane==='entrance'?'inward':'outward',simulated:true,authorizationId:auth.id,requestId:'browser-cross-'+auth.id});if(!result.ok)throw Error(result.reason||result.error||'Crossing failed')}finally{crossing=false}}
   }
- }catch(e){error(e.message);if([401,403].includes(e.status)){stopCamera();token='';owned=null;submitted=null;$('lane').disabled=false;$('kiosk').hidden=true;$('login').hidden=false;}}finally{polling=false}
+ }catch(e){error(e.message);if([401,403].includes(e.status)){stopCamera();owned=null;submitted=null;$('lane').disabled=false;}}finally{polling=false}
 }
-$('signIn').addEventListener('submit',async e=>{e.preventDefault();error('');try{const result=await api('/api/auth/login',{username:$('username').value,password:$('password').value,portal:'staff'});if(!result.token)throw Error('Sign-in failed');token=result.token;$('password').value='';$('login').hidden=true;$('kiosk').hidden=false;await poll()}catch(e){error(e.message)}});
 $('start').onclick=startCamera;$('stop').onclick=stopCamera;
-$('lane').onchange=()=>{if(running||starting)stopCamera();resetPresence();submitted=null;$('plate').textContent='—';$('decision').textContent='Awaiting plate';$('decision').className='decision';$('bay').textContent='Parking slot: —';$('crossing').textContent='No active crossing';poll()};
+$('lane').onchange=()=>{try{sessionStorage.setItem('parkpulse-kiosk-lane',$('lane').value)}catch(_){}if(running||starting)stopCamera();resetPresence();submitted=null;$('plate').textContent='—';$('decision').textContent='Awaiting plate';$('decision').className='decision';$('bay').textContent='Parking slot: —';$('crossing').textContent='No active crossing';poll()};
 $('voice').onclick=()=>say(crypto.randomUUID(),'Welcome to Mapúa University. Voice announcements are enabled.');
-$('logout').onclick=async()=>{stopCamera();try{await api('/api/auth/logout',{})}catch(_){}token='';owned=null;submitted=null;$('lane').disabled=false;$('kiosk').hidden=true;$('login').hidden=false};
 window.addEventListener('pagehide',stopCamera);
-setInterval(poll,900);
+try{const lane=sessionStorage.getItem('parkpulse-kiosk-lane');if(['entrance','exit'].includes(lane))$('lane').value=lane}catch(_){}
+poll();setInterval(poll,900);

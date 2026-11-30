@@ -513,3 +513,8 @@ prefix and set the remaining seeded accounts to prefix + their account number.
 This resets their sessions and does not change student 1, 2, or any new student.
 Do not reuse real university passwords. No publicly active passwords are set by
 a code deployment.
+
+
+### V12 hosted classroom demonstration
+
+The hosted Gate opens without an administrator login. Press **Start camera** and grant browser camera permission. An automatically generated browser capability limits acknowledgment, crossing and state to that kiosk's own transactions. This is a public demonstration, not a production access-control system; use fictitious student and plate records only. Existing enrollment, sticker, capacity, entry/exit, crossing delay, and local bridge rules remain authoritative. In Admin Registry, use **Save registry details** for enrollment/sticker changes, and **Reset password & enable login** to set a new password (8–128 characters). Sign in to Student with the displayed student number and the new exact password. No credentials are published or reset globally.
