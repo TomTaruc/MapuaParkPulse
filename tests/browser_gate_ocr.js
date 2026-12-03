@@ -56,6 +56,23 @@ const server=http.createServer(async(req,res)=>{
   page.on('console',m=>{if(m.type()==='error')console.log('console',m.text().slice(0,300))});
   await page.goto('http://127.0.0.1:'+server.address().port+'/gate');
   assert.equal(await page.locator('#signIn').count(),0,'Gate must open without sign-in');
+  assert.equal(await page.locator('html').getAttribute('data-ui-revision'),'13');
+  assert.equal(await page.locator('.top .brand').innerText(),'MapúaParkPulse');
+  assert.deepEqual(await page.locator('.hub-nav a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),['/','/student','/admin']);
+  assert.equal(await page.locator('.footer').count(),1);
+  assert(!(await page.locator('body').innerText()).includes('Classroom demonstration only'));
+  for(const [width,height] of [[1280,850],[390,844]]){
+   await page.setViewportSize({width,height});
+   const layout=await page.evaluate(()=>{
+    const a=document.querySelector('.camera-panel').getBoundingClientRect(),b=document.querySelector('.transaction-panel').getBoundingClientRect();
+    return {overflow:document.documentElement.scrollWidth>innerWidth+1,cameraTop:a.top,cameraBottom:a.bottom,transactionTop:b.top,roi:document.querySelector('.roi').getBoundingClientRect().width};
+   });
+   assert(!layout.overflow,'Gate must not overflow at '+width);
+   assert(layout.roi>100,'OCR frame must remain visible at '+width);
+   assert(width>780?Math.abs(layout.cameraTop-layout.transactionTop)<2:layout.transactionTop>=layout.cameraBottom,'Gate cards must align or stack at '+width);
+   await page.screenshot({path:'gate-v13-'+width+'-audit.png',fullPage:true});
+  }
+  await page.setViewportSize({width:1280,height:850});
   await page.locator('#start').click();
   const started=Date.now();
   try{await page.waitForFunction(()=>document.querySelector('#crossing').textContent.includes('Simulated crossing confirmed'),{},{timeout:110000})}
@@ -63,6 +80,7 @@ const server=http.createServer(async(req,res)=>{
   console.log('Fast-scan synthetic camera start through crossing: '+(Date.now()-started)+' ms (includes model startup and crossing delay)');
   assert.equal(reads,1);assert.equal(acks,1);assert.equal(crosses,1);
   assert.equal(await page.locator('#bay').innerText(),'Assigned slot: S-11');
+  await page.screenshot({path:'gate-v13-active-audit.png',fullPage:true});
   await page.waitForTimeout(3500);
   assert.equal(reads,1,'Continuously visible plate must not create a second request');
   const speech=await page.evaluate(()=>window.mockSpoken);
