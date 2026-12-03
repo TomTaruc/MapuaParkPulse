@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const assert=require('assert');
 const fs=require('fs'),http=require('http'),path=require('path');
 const ROOT=path.resolve(__dirname,'..');
-let reads=0,acks=0,crosses=0,auth=null,ackAt=0,readsBefore=0;
+let reads=0,acks=0,crosses=0,auth=null,ackAt=0,readsBefore=0,firstReadAt=0;
 const summary=()=>({available:crosses?13:14,occupied:crosses?21:20,vehiclesInside:crosses?21:20});
 const gate=()=>({lane:'entrance',authorization:auth,barrier:auth&&auth.status==='acknowledged'?'open':'closed',canAck:auth?.status==='pending',canCross:auth?.status==='acknowledged',authorizationHistory:auth?[auth]:[]});
 const server=http.createServer(async(req,res)=>{
@@ -23,7 +23,7 @@ const server=http.createServer(async(req,res)=>{
  else if(url.pathname.startsWith('/api/browser-gate/')&&!req.headers['x-parkpulse-kiosk']){status=403;result={error:'Auth required'}}
  else if(url.pathname==='/api/browser-gate/state')result=gate();
  else if(url.pathname==='/api/browser-gate/read'){
-  reads++;assert.equal(body.plate,'ABC1234');assert(body.confidence>=.70);assert(body.confirmationScores.length===(body.confidence>=.75?2:3));assert.equal(body.lane,'entrance');
+  reads++;if(!firstReadAt)firstReadAt=Date.now();assert.equal(body.plate,'ABC1234');assert(body.confidence>=.70);assert(body.confirmationScores.length===(body.confidence>=.75?2:3));assert.equal(body.lane,'entrance');
   if(!auth){auth={id:'auth-1',requestId:body.eventId,decision:'approved',status:'pending',plate:body.plate,bay:'S-11',commandId:'cmd-1',visitId:'visit-1'};result={ok:true,authorizationId:auth.id,bay:'S-11'}}
   else result={ok:false,reason:'ACTIVE_VISIT_EXISTS',detail:'Already inside',authorizationId:'denial-1'};
  }else if(url.pathname==='/api/browser-gate/ack'){acks++;ackAt=Date.now();auth.status='acknowledged';result={ok:true}}
@@ -77,6 +77,7 @@ const server=http.createServer(async(req,res)=>{
   const started=Date.now();
   try{await page.waitForFunction(()=>document.querySelector('#crossing').textContent.includes('Simulated crossing confirmed'),{},{timeout:110000})}
   catch(e){console.log('camera',await page.locator('#cameraStatus').innerText(),'error',await page.locator('#error').innerText(),'decision',await page.locator('#decision').innerText());throw e}
+  console.log('Fast-scan synthetic camera start through first authorization: '+(firstReadAt-started)+' ms (includes model startup)');
   console.log('Fast-scan synthetic camera start through crossing: '+(Date.now()-started)+' ms (includes model startup and crossing delay)');
   assert.equal(reads,1);assert.equal(acks,1);assert.equal(crosses,1);
   assert.equal(await page.locator('#bay').innerText(),'Assigned slot: S-11');

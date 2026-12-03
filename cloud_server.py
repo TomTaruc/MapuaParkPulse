@@ -344,7 +344,7 @@ class CloudHandler(server.Handler):
                 if path.startswith("/api/browser-gate/"):
                     self.browser_gate(path,method)
                 elif path == "/api/health":
-                    self.respond(200, {"status":"ok","version":"12","ocrRevision":"fast-scan-2","mode":"cloud","storage":"postgresql-snapshot"})
+                    self.respond(200, {"status":"ok","version":"12","ocrRevision":"fast-scan-3","mode":"cloud","storage":"postgresql-snapshot"})
                 elif method == "GET":
                     super(CloudHandler,self).do_GET()
                 else:

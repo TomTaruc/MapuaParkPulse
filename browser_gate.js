@@ -1,5 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
+const compactCanvas=document.createElement('canvas');
 let token=crypto.randomUUID();try{token=sessionStorage.getItem('parkpulse-kiosk-v12')||token;sessionStorage.setItem('parkpulse-kiosk-v12',token)}catch(_){}
 let stream=null,running=false,starting=false,epoch=0,frameReady=false,ocrSeq=0,ocrPending=null,polling=false,submitting=false,owned=null,submitted=null,ackSeen=0,completed=false,crossing=false,candidate='',candidateCount=0,candidateScores=[],blankReads=0,latched=false,spoken=new Set();
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -12,7 +13,7 @@ async function api(path,body){
 }
 function say(key,message){if(spoken.has(key))return;spoken.add(key);if(!$('audio').checked||!window.speechSynthesis)return;try{const speech=new SpeechSynthesisUtterance(message);speech.lang='en-PH';speech.volume=Number($('volume').value);speechSynthesis.cancel();speechSynthesis.speak(speech)}catch(_){}}
 function resetPresence(){candidate='';candidateCount=0;candidateScores=[];blankReads=0;latched=false}
-function stopCamera(){epoch++;running=false;starting=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('video').srcObject=null;$('start').disabled=false;$('stop').disabled=true;$('cameraStatus').textContent='Camera stopped';if(ocrPending){ocrPending.reject(Error('Camera stopped'));ocrPending=null}resetPresence()}
+function stopCamera(){epoch++;running=false;starting=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('video').srcObject=null;$('start').disabled=false;$('stop').disabled=true;$('cameraStatus').textContent='Camera stopped';if(ocrPending){frameReady=false;ocrPending.reject(Error('Camera stopped'));ocrPending=null}resetPresence()}
 function ocr(op,image,timeout=90000){
  if(ocrPending)return Promise.reject(Error('OCR busy'));
  return new Promise((resolve,reject)=>{
@@ -29,7 +30,7 @@ async function prepareOcr(run){
  if(run!==epoch)throw Error('Camera stopped');
  await ocr('init',null,120000);if(run!==epoch)throw Error('Camera stopped');frameReady=true;
 }
-function capture(){
+function capture(fullResolution=false){
  const video=$('video'),canvas=$('crop'),sw=video.videoWidth,sh=video.videoHeight;
  if(!sw||!sh)return null;
  const x=Math.floor(sw*.08),y=Math.floor(sh*.23),cw=Math.floor(sw*.84),ch=Math.floor(sh*.54);
@@ -93,6 +94,16 @@ function capture(){
   out.data[p]=out.data[p+1]=out.data[p+2]=v;
  }
  canvas.width=ow;canvas.height=oh;canvas.getContext('2d').putImageData(out,0,0);
+ // Keep small/distant plates at native resolution. Large, clean isolated
+ // plates need fewer pixels for line recognition. The next distinct frame
+ // uses the full original crop whenever compact recognition is uncertain.
+ if(!fullResolution&&isolated&&ow>560&&oh*560/ow>=96){
+  compactCanvas.width=560;compactCanvas.height=Math.round(oh*560/ow);
+  const compact=compactCanvas.getContext('2d');
+  compact.imageSmoothingEnabled=true;compact.imageSmoothingQuality='high';
+  compact.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);
+  return compactCanvas.toDataURL('image/png');
+ }
  return canvas.toDataURL('image/png');
 }
 function readPlate(result){
@@ -125,17 +136,27 @@ async function submit(read,run){
  }catch(e){error(e.message+' — remove the plate before trying again.')}finally{submitting=false;if(!owned)$('lane').disabled=false}
 }
 async function recognitionLoop(run){
+ let lastFrame=-1,fullNext=false;
  while(running&&run===epoch&&token){
   if(owned||submitting){await wait(200);continue}
   try{
-   const image=capture();if(!image){await wait(250);continue}
+   const video=$('video'),frame=video.currentTime;
+   // Never count the same stalled video frame as a second confirmation.
+   if(video.readyState<2||frame===lastFrame){await wait(40);continue}
+   const full=fullNext;fullNext=false;
+   const image=capture(full);if(!image){await wait(40);continue}
+   lastFrame=frame;
    const result=await ocr('read',image,25000);
    if(!running||run!==epoch)return;
+   const prior=candidate;
    const read=readPlate(result);
+   // Weak, malformed or conflicting compact reads trigger full-resolution
+   // recovery on a fresh frame; thresholds and consensus stay unchanged.
+   if(!full&&!latched&&(!candidate||Number(result.confidence)<75||(prior&&candidate!==prior)))fullNext=true;
    $('cameraStatus').textContent=latched?'Plate processed — remove it from view':read?'Plate confirmed: '+read.plate:result.text?.trim()?'Checking '+String(result.text).trim().slice(0,20)+' ('+Math.round(Number(result.confidence)||0)+'%) · '+(candidateCount?candidateCount+' matching read'+(candidateCount===1?'':'s'):'hold plate steady'):'Scanning for a clear plate…';
    if(read)await submit(read,run);
   }catch(e){if(run!==epoch)return;frameReady=false;stopCamera();$('cameraStatus').textContent='OCR/camera failed — press Start camera to retry';error(e.message);return}
-  await wait(80);
+  await wait(40);
  }
 }
 async function startCamera(){
