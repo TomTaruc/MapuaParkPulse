@@ -1,5 +1,207 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mapúa ParkPulse | Home</title>
-<style>
-:root{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1f2328;background:#f5f6f7}*{box-sizing:border-box}body{margin:0}a{color:inherit;text-decoration:none}a:focus-visible{outline:3px solid #1557a0;outline-offset:4px}header{background:#fff;border-bottom:1px solid #e0e0e0;padding:22px max(24px,calc((100vw - 1120px)/2))}.brand{font-size:23px;font-weight:850;letter-spacing:-.045em}.brand b{color:#c8102e}main{max-width:1120px;padding:54px 24px 75px;margin:auto}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#a0152c}h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.055em;line-height:1.1;margin:12px 0}p{color:#5d6166;line-height:1.6}.intro{max-width:760px;font-size:17px;margin:18px 0 34px}.roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.role{display:flex;flex-direction:column;gap:13px;min-height:235px;border:1px solid #ddd;border-radius:12px;background:white;padding:27px;transition:box-shadow .2s,transform .2s}.role:hover{box-shadow:0 12px 32px #0001;transform:translateY(-2px)}.role .number{font-size:12px;font-weight:750;color:#a0152c}.role h2{font-size:24px;letter-spacing:-.025em;margin:0}.role p{margin:0;flex:1}.role .open{font-weight:750;color:#b00c2a}.resources{margin-top:30px;padding:24px;background:#fff;border:1px solid #ddd;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:16px}.resources h2{margin:0 0 7px;font-size:19px}.resources p{margin:0}.resource-links{display:flex;flex-wrap:wrap;gap:10px}.resource-links a{display:inline-flex;padding:12px 15px;border:1px solid #bbb;border-radius:7px;font-weight:700;white-space:nowrap}.resource-links a.primary{background:#1d1d1d;color:#fff;border-color:#1d1d1d}footer{padding:25px 20px;border-top:1px solid #ddd;text-align:center;color:#555;font-size:13px}@media(max-width:760px){.roles{grid-template-columns:1fr}.role{min-height:190px}.resources{display:block}.resource-links{margin-top:16px}main{padding-top:35px}}
-body{min-height:100dvh;display:flex;flex-direction:column}header{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px;flex-wrap:wrap}.site-nav{display:flex;align-items:center;gap:7px;margin-left:auto}.site-nav a{color:#222;font-weight:750;font-size:13px;padding:9px 12px;border-radius:6px;text-decoration:none}.site-nav a:hover,.site-nav a:focus-visible{background:#f4f4f4}.site-nav a[aria-current=page]{color:#a0152c}main{flex:1;width:100%}.roles .role{min-width:0}.resources{min-width:0}footer{max-width:none;width:100%;min-height:55px;margin:0;background:#fff;border-top:1px solid #dadde0;text-align:center;display:flex;align-items:center;justify-content:center;padding:18px 24px;color:#62666b;font-size:12px;line-height:1.5}footer strong{font-weight:650;color:#242424}@media(max-width:760px){header{padding:15px 18px}main{padding:34px 18px 45px}.site-nav a{font-size:12px;padding:8px 10px}.resources{padding:20px}.resource-links{width:100%}.resource-links a{white-space:normal;text-align:center}footer{font-size:11px;padding:16px}}header{padding:14px max(32px,calc((100vw - 1296px)/2));border-color:#dadde0}.brand{font-weight:800;letter-spacing:-.06em}:root{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#f7f7f7;color:#222;font-size:14px}.role,.resources{border-color:#dadde0;border-radius:8px;box-shadow:0 2px 14px rgba(0,0,0,.025)}@media(max-width:780px){header{padding:15px 16px}}</style></head><body><header><div class="brand">Mapúa<b>ParkPulse</b></div><nav class="site-nav" aria-label="Main navigation"><a href="/" aria-current="page">Home</a></nav></header><main><div class="eyebrow">CAMPUS PARKING</div><h1>Mapúa ParkPulse</h1><p class="intro">View parking availability, process vehicle entry and exit, or manage parking records through a dedicated portal.</p><section class="roles" aria-label="Role portals"><a class="role" href="/student"><span class="number">01 / STUDENT</span><h2>Student portal</h2><p>Check available spaces, view the basement map, congestion status, and announcements.</p><span class="open">Open student portal →</span></a><a class="role" href="/gate"><span class="number">02 / GATE</span><h2>Gate kiosk</h2><p>Scan license plates, verify parking eligibility and process entry or exit with a simulated barrier.</p><span class="open">Open gate kiosk →</span></a><a class="role" href="/admin"><span class="number">03 / ADMIN</span><h2>Administrator portal</h2><p>Review live occupancy, enrollment and camera records, corrections, reports, historical activity, and settings.</p><span class="open">Open administrator portal →</span></a></section><p style="font-size:12px">Demonstration data only; not official university records.</p></main><footer><strong>Created by Group TTLDLR: Taruc, Tan, Laguador, Dalog, Lozano, Ruanes - IE103-2-AC2</strong></footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mapúa ParkPulse | Home</title>
+  <link rel="stylesheet" href="/parkpulse.css?v=15">
+  <style>
+    .home-main {
+      max-width: var(--container-max);
+      width: 100%;
+      margin: 0 auto;
+      padding: 44px 28px 56px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .home-hero {
+      max-width: 720px;
+      margin-bottom: 34px;
+    }
+    .home-hero h1 {
+      font-size: clamp(30px, 4vw, 44px);
+      letter-spacing: -0.04em;
+      line-height: 1.1;
+      margin: 8px 0 14px;
+    }
+    .home-intro {
+      font-size: 16px;
+      color: var(--ink-secondary);
+      line-height: 1.6;
+      margin: 0;
+    }
+    .roles {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .role {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+      min-height: 248px;
+      padding: 26px 26px 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      color: inherit;
+      text-decoration: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+    .role:hover,
+    .role:focus-visible {
+      border-color: var(--border-strong);
+      border-top-color: var(--red);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+    .role-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .role-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      background: var(--red-soft);
+      border: 1px solid var(--red-border);
+      color: var(--red);
+      display: inline-grid;
+      place-items: center;
+      flex: 0 0 auto;
+    }
+    .role .number {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--red-deep);
+    }
+    .role h2 {
+      font-size: 21px;
+      letter-spacing: -0.025em;
+      margin: 0;
+      color: var(--black);
+    }
+    .role p {
+      margin: 0;
+      flex: 1;
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .role .open {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding-top: 12px;
+      border-top: 1px solid #eef0f3;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--red);
+    }
+    .role:hover .open {
+      color: var(--red-deep);
+    }
+    .home-disclaimer {
+      margin: 26px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    @media (max-width: 960px) {
+      .roles {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+      .role {
+        min-height: 0;
+        padding: 20px;
+      }
+      .home-main {
+        padding: 28px 20px 36px;
+        justify-content: flex-start;
+      }
+    }
+    @media (max-width: 780px) {
+      .home-main {
+        padding: 24px 16px 32px;
+      }
+      .home-hero {
+        margin-bottom: 24px;
+      }
+      .home-intro {
+        font-size: 14.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">Mapúa<b>ParkPulse</b></div>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/" aria-current="page">Home</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="home-main">
+    <div class="home-hero">
+      <p class="eyebrow">Campus Parking Management</p>
+      <h1>Mapúa ParkPulse</h1>
+      <p class="home-intro">Check live basement parking availability, process vehicle entry and exit, or administer campus parking records from one integrated system.</p>
+    </div>
+
+    <section class="roles" aria-label="Role portals">
+      <a class="role" href="/student">
+        <div class="role-head">
+          <span class="number">01 / Student</span>
+          <span class="role-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>
+          </span>
+        </div>
+        <h2>Student portal</h2>
+        <p>View available spaces, inspect the basement floor map, check entrance congestion, and track your assigned parking slot.</p>
+        <span class="open">Open student portal →</span>
+      </a>
+
+      <a class="role" href="/gate">
+        <div class="role-head">
+          <span class="number">02 / Gate</span>
+          <span class="role-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </span>
+        </div>
+        <h2>Gate kiosk</h2>
+        <p>Scan license plates, verify enrollment and sticker eligibility, assign slots, and operate the simulated gate barrier.</p>
+        <span class="open">Open gate kiosk →</span>
+      </a>
+
+      <a class="role" href="/admin">
+        <div class="role-head">
+          <span class="number">03 / Admin</span>
+          <span class="role-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          </span>
+        </div>
+        <h2>Administrator portal</h2>
+        <p>Monitor live occupancy, manage student and camera registries, verify corrections, review visits, and export reports.</p>
+        <span class="open">Open administrator portal →</span>
+      </a>
+    </section>
+
+    <p class="home-disclaimer">Demonstration prototype only; records and simulated barrier actions are not official university systems.</p>
+  </main>
+
+  <footer class="footer">
+    <strong>Created by Group TTLDLR: Taruc, Tan, Laguador, Dalog, Lozano, Ruanes - IE103-2-AC2</strong>
+  </footer>
+</body>
+</html>
