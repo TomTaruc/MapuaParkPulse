@@ -267,6 +267,21 @@ label.check{display:flex;gap:10px;align-items:center;font-weight:550;font-size:1
 .approval dt{color:var(--muted);font-weight:600}
 .approval dd{margin:0;font-weight:700;color:var(--black);word-break:break-word}
 
+/* V18: enlarge only the desktop sign-in cards, without changing dashboards. */
+@media (min-width:1101px){
+  .auth-page .auth{width:min(100%,500px);padding:34px 36px}
+  .auth-page .auth h1{font-size:29px}
+  .auth-page .auth input,.auth-page .auth .button{min-height:48px}
+  .student-auth-shell{width:min(100%,1180px)}
+  .student-auth-hero{padding:36px 38px 32px}
+  .student-auth-panel{padding:36px 38px}
+  .student-auth-copy h1{font-size:clamp(30px,2.8vw,37px)}
+  .student-auth-text{font-size:15.5px;max-width:500px}
+  .student-auth-card h2{font-size:27px}
+  .student-auth-card .muted{font-size:14.5px}
+  .student-auth-card input,.student-auth-card .student-button{min-height:48px}
+}
+
 /* ── Responsive Breakpoints ─────────────────────────────────────────── */
 @media(min-width:1101px){
   .section-nav{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow-y:auto}
