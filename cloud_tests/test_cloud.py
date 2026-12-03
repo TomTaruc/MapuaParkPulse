@@ -251,7 +251,10 @@ class CloudAudit(unittest.TestCase):
         self.assertEqual(self.request("/api/browser-gate/read",{**plate,"confidence":.50},kiosk)[0],400)
         self.assertEqual(self.request("/api/browser-gate/read",{**plate,"confidence":.73},kiosk)[0],400)
         self.assertEqual(self.request("/api/browser-gate/read",{**plate,"confidence":.73,"confirmationScores":[.73,.72,.74]},kiosk)[0],400)
-        plate={**plate,"confidence":.73,"confirmationScores":[.73,.75,.74]}
+        self.assertEqual(self.request("/api/browser-gate/read",{**plate,"confidence":.98},kiosk)[0],400)
+        self.assertEqual(self.request("/api/browser-gate/read",{**plate,"confidence":.83,"confirmationScores":[.83,.84]},kiosk)[0],400)
+        self.assertEqual(self.request("/api/browser-gate/read",{**plate,"confidence":.83,"confirmationScores":[.83,.82,.84]},kiosk)[0],400)
+        plate={**plate,"confidence":.83,"confirmationScores":[.83,.85,.84]}
         status,entry=self.request("/api/browser-gate/read",plate,kiosk)
         self.assertEqual(status,200,entry)
         self.assertTrue(entry["ok"],entry)

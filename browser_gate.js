@@ -108,17 +108,17 @@ function capture(fullResolution=false){
 }
 function readPlate(result){
  // Trim surrounding punctuation only; never guess or substitute characters.
- const raw=String(result.text||'').toUpperCase().replace(/\s/g,'').replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g,'');
+ const raw=String(result.text||'').toUpperCase().trim().replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g,'').replace(/^([A-Z]{3})[ \t]+([0-9]{4})$/,'$1$2');
  const confidence=Number(result.confidence)/100;
  if(!raw){blankReads++;candidate='';candidateCount=0;candidateScores=[];if(blankReads>=3)latched=false;return null}
  blankReads=0;
- if(!/^[A-Z]{3}[0-9]{4}$/.test(raw)||!Number.isFinite(confidence)||confidence<.70||confidence>1){candidate='';candidateCount=0;candidateScores=[];return null}
+ if(!/^[A-Z]{3}[0-9]{4}$/.test(raw)||!Number.isFinite(confidence)||confidence<.80||confidence>1){candidate='';candidateCount=0;candidateScores=[];return null}
  if(latched)return null;
  if(candidate!==raw){candidate=raw;candidateCount=0;candidateScores=[]}
  candidateCount++;candidateScores.push(confidence);candidateScores=candidateScores.slice(-3);
  const strong=candidateScores.slice(-2);
- if(strong.length===2&&strong.every(v=>v>=.75))return {plate:raw,confidence:Math.min(...strong),confirmationScores:strong};
- if(candidateScores.length===3&&candidateScores.every(v=>v>=.70))return {plate:raw,confidence:Math.min(...candidateScores),confirmationScores:[...candidateScores]};
+ if(strong.length===2&&strong.every(v=>v>=.85))return {plate:raw,confidence:Math.min(...strong),confirmationScores:strong};
+ if(candidateScores.length===3&&candidateScores.every(v=>v>=.80))return {plate:raw,confidence:Math.min(...candidateScores),confirmationScores:[...candidateScores]};
  return null;
 }
 async function submit(read,run){
@@ -131,7 +131,7 @@ async function submit(read,run){
   if(run!==epoch||!token)return;
   $('plate').textContent=body.plate;
   const id=response.authorizationId;
-  if(response.ok&&id){owned=id;ackSeen=0;completed=false;$('decision').className='decision approved';$('decision').textContent='Access approved';$('bay').textContent='Parking slot: '+(response.bay||response.visit?.bay||'—');$('lane').disabled=true}
+  if(response.ok&&id){owned=id;ackSeen=0;completed=false;$('decision').className='decision approved';$('decision').textContent='Access approved';$('bay').textContent='Parking slot: '+(response.bay||response.visit?.bay||'—');$('lane').disabled=true;if(body.lane==='exit')say(id+':exit','Thank you for visiting Mapúa University. Have a safe trip!')}
   else{$('decision').className='decision denied';$('decision').textContent='Access denied · '+(response.detail||response.display||response.reason||'Not authorized');$('bay').textContent='No new parking assignment';say(body.eventId,'Access denied. '+(response.detail||'Vehicle not authorized.'))}
  }catch(e){error(e.message+' — remove the plate before trying again.')}finally{submitting=false;if(!owned)$('lane').disabled=false}
 }
@@ -152,7 +152,7 @@ async function recognitionLoop(run){
    const read=readPlate(result);
    // Weak, malformed or conflicting compact reads trigger full-resolution
    // recovery on a fresh frame; thresholds and consensus stay unchanged.
-   if(!full&&!latched&&(!candidate||Number(result.confidence)<75||(prior&&candidate!==prior)))fullNext=true;
+   if(!full&&!latched&&(!candidate||Number(result.confidence)<85||(prior&&candidate!==prior)))fullNext=true;
    $('cameraStatus').textContent=latched?'Plate processed — remove it from view':read?'Plate confirmed: '+read.plate:result.text?.trim()?'Checking '+String(result.text).trim().slice(0,20)+' ('+Math.round(Number(result.confidence)||0)+'%) · '+(candidateCount?candidateCount+' matching read'+(candidateCount===1?'':'s'):'hold plate steady'):'Scanning for a clear plate…';
    if(read)await submit(read,run);
   }catch(e){if(run!==epoch)return;frameReady=false;stopCamera();$('cameraStatus').textContent='OCR/camera failed — press Start camera to retry';error(e.message);return}
@@ -196,10 +196,11 @@ async function poll(){
   $('decision').className='decision approved';$('decision').textContent='Access approved';
   $('bay').textContent=(lane==='exit'?'Previous slot: ':'Assigned slot: ')+(auth.bay||'—');
   if(lane==='entrance'&&auth.bay)say(auth.id+':entry','Welcome to Mapúa University! Please proceed to parking slot '+auth.bay.replace('-',' ')+'.');
+  if(lane==='exit'&&['pending','acknowledged'].includes(auth.status))say(auth.id+':exit','Thank you for visiting Mapúa University. Have a safe trip!');
   if(auth.status==='expired'){error('Authorization expired; remove the plate before trying again');owned=null;submitted=null;$('lane').disabled=false;$('crossing').textContent='Authorization expired';return}
   if(auth.status==='crossed'){
    completed=true;owned=null;submitted=null;$('lane').disabled=false;$('arm').classList.remove('open');$('barrier').textContent='Closed';$('crossing').textContent='Simulated crossing confirmed';
-   if(lane==='exit'){$('bay').textContent=(summary.bayCounts&&auth.bay?'Previous slot: '+auth.bay:'Previous slot: —');say(auth.id+':exit','Thank you for visiting Mapúa University. Have a safe trip!');}
+   if(lane==='exit'){$('bay').textContent=(summary.bayCounts&&auth.bay?'Previous slot: '+auth.bay:'Previous slot: —');}
    return;
   }
   if(gate.canAck&&auth.commandId){const ack=await api('/api/browser-gate/ack',{commandId:auth.commandId});if(!ack.ok)throw Error(ack.reason||ack.error||'Barrier acknowledgment failed');return}

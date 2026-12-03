@@ -1130,7 +1130,7 @@ def _record_denial(
     # Credential failures become discrepancy records for physical guards.
     flag_reasons = {
         "PLATE_NOT_REGISTERED", "STICKER_MISMATCH", "STICKER_REVOKED",
-        "STICKER_EXPIRED", "STICKER_REQUIRED", "ENROLLMENT_INACTIVE",
+        "STICKER_EXPIRED", "STICKER_NOT_STARTED", "STICKER_REQUIRED", "ENROLLMENT_INACTIVE",
         "ENROLLMENT_EXPIRED", "ENROLLMENT_NOT_STARTED", "STUDENT_NOT_FOUND",
     }
     flag_id = None
@@ -1232,6 +1232,34 @@ def _issue_gate_command(
     return cmd_id
 
 
+def parking_eligibility(vehicle, student, today=None):
+    """Registry-based entry eligibility, independent of login and bay availability."""
+    today = today or date.today()
+    if vehicle is None or not vehicle["plate_normalized"]:
+        return "PLATE_NOT_REGISTERED", "No vehicle is registered with this plate"
+    if vehicle["revoked"]:
+        return "STICKER_REVOKED", "The registered sticker has been revoked"
+    expiry = parse_iso_date(vehicle["sticker_expiry"])
+    if expiry is None:
+        return "STICKER_INVALID", "The registered sticker has no valid expiry date"
+    if expiry < today:
+        return "STICKER_EXPIRED", f"The sticker expired on {expiry.isoformat()}"
+    issued = parse_iso_date(vehicle["sticker_issued"])
+    if issued and today < issued:
+        return "STICKER_NOT_STARTED", f"The sticker becomes valid on {issued.isoformat()}"
+    if student is None:
+        return "STUDENT_NOT_FOUND", "No student record is linked to this vehicle"
+    if student["enrollment_status"] != "active":
+        return "ENROLLMENT_INACTIVE", f"Student enrollment is {student['enrollment_status']}"
+    effective_from = parse_iso_date(student["effective_from"])
+    effective_to = parse_iso_date(student["effective_to"])
+    if effective_from and today < effective_from:
+        return "ENROLLMENT_NOT_STARTED", f"Enrollment begins on {effective_from.isoformat()}"
+    if effective_to and today > effective_to:
+        return "ENROLLMENT_EXPIRED", f"Enrollment ended on {effective_to.isoformat()}"
+    return "ELIGIBLE", "Registered plate, active enrollment and valid sticker"
+
+
 def attempt_entry(
     conn: sqlite3.Connection,
     plate: str,
@@ -1291,41 +1319,13 @@ def attempt_entry(
                      "A sticker scan is required by the current policy",
                      device_id, source_mode, **decision_meta)
 
-    # 3. Sticker validity.
-    if vehicle["revoked"]:
-        return _deny(conn, plate, "STICKER_REVOKED",
-                     "The registered sticker has been revoked", device_id, source_mode, **decision_meta)
-    expiry = parse_iso_date(vehicle["sticker_expiry"])
-    if expiry is None:
-        return _deny(conn, plate, "STICKER_INVALID",
-                     "The registered sticker has no valid expiry date",
-                     device_id, source_mode, **decision_meta)
-    if expiry < date.today():
-        return _deny(conn, plate, "STICKER_EXPIRED",
-                     f"The sticker expired on {expiry.isoformat()}", device_id, source_mode, **decision_meta)
-
-    # 4. Enrollment record and effective dates.
+    # 3–4. Use the same registry eligibility rules as the Admin portal.
     student = conn.execute(
         "SELECT * FROM students WHERE id=?", (vehicle["student_id"],)
     ).fetchone()
-    if not student:
-        return _deny(conn, plate, "STUDENT_NOT_FOUND",
-                     "No student record is linked to this vehicle", device_id, source_mode, **decision_meta)
-    if student["enrollment_status"] != "active":
-        return _deny(conn, plate, "ENROLLMENT_INACTIVE",
-                     f"Student enrollment is {student['enrollment_status']}",
-                     device_id, source_mode, **decision_meta)
-    today = date.today()
-    effective_from = parse_iso_date(student["effective_from"])
-    effective_to = parse_iso_date(student["effective_to"])
-    if effective_from and today < effective_from:
-        return _deny(conn, plate, "ENROLLMENT_NOT_STARTED",
-                     f"Enrollment begins on {effective_from.isoformat()}",
-                     device_id, source_mode, **decision_meta)
-    if effective_to and today > effective_to:
-        return _deny(conn, plate, "ENROLLMENT_EXPIRED",
-                     f"Enrollment ended on {effective_to.isoformat()}",
-                     device_id, source_mode, **decision_meta)
+    reason, detail = parking_eligibility(vehicle, student)
+    if reason != "ELIGIBLE":
+        return _deny(conn, plate, reason, detail, device_id, source_mode, **decision_meta)
 
     # 5. A repeated observation references the existing decision; it must not
     #    reserve another bay or issue another competing raise command.
@@ -3790,7 +3790,13 @@ class Handler(BaseHTTPRequestHandler):
                        LEFT JOIN accounts a ON a.id=s.account_id
                        ORDER BY s.student_id"""
                 ).fetchall()
-                return self.respond(200, {"students": [dict(r) for r in rows]})
+                records = []
+                for row in rows:
+                    record = dict(row)
+                    reason, detail = parking_eligibility(row, row)
+                    record.update(parking_eligibility=reason, parking_eligibility_detail=detail)
+                    records.append(record)
+                return self.respond(200, {"students": records})
 
         if path == "/api/admin/corrections":
             a = self.authorized(("admin",))
@@ -4945,7 +4951,10 @@ class Handler(BaseHTTPRequestHandler):
                                     "sticker_expiry", vehicle["sticker_expiry"] if vehicle else None
                                 )), "stickerExpiry", default="2027-06-30",
                             )
-                            _date_order(issued, expiry, "stickerIssued", "stickerExpiry")
+                            if vehicle is None or any(k in body for k in (
+                                "stickerIssued", "sticker_issued", "stickerExpiry", "sticker_expiry"
+                            )):
+                                _date_order(issued, expiry, "stickerIssued", "stickerExpiry")
                             if conn.execute(
                                 """SELECT 1 FROM vehicles WHERE sticker_id=? AND student_id<>?""",
                                 (sticker, record_id),

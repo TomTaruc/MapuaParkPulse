@@ -981,6 +981,8 @@ async function main() {
       "DEF5678", "exit", "browser-live-exit-" + liveRun
     );
     assert.equal(exitEvent.ok, true, JSON.stringify(exitEvent));
+    await live.waitForFunction(() => window.v9Spoken.some(x => x.includes("Have a safe trip")), null, { timeout: 4000 });
+    assert(!(await live.locator("#crossStatus").innerText()).includes("Simulated crossing confirmed"), "Exit voice must start before crossing completes");
     await live.waitForFunction(() => {
       const status = document.querySelector("#crossStatus")?.textContent || "";
       const result = document.querySelector("#result")?.textContent || "";

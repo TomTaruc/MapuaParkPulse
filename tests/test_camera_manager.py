@@ -173,7 +173,7 @@ class CameraManagerAudit(ManagerFixture, unittest.TestCase):
             "--status-file", str(self.paths["status"]),
             "--stop-file", str(self.paths["stop"]),
             "--paper-confirm-frames", "2",
-            "--min-confidence", "0.60",
+            "--min-confidence", "0.80",
             "--paper-roi", cm.DEFAULT_PAPER_ROI,
             "--capture-width", str(cm.DEFAULT_CAPTURE_WIDTH),
             "--capture-height", str(cm.DEFAULT_CAPTURE_HEIGHT),
