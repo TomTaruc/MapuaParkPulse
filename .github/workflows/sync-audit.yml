@@ -44,7 +44,7 @@ jobs:
         run: |
           node - <<'NODE'
           const fs=require('fs'),vm=require('vm');
-          for(const file of ['index.html','FlowBoard.html','StageBoard.html','gate.html']){
+          for(const file of ['index.html','gate.html']){
             const page=fs.readFileSync(file,'utf8');
             const scripts=[...page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)];
             if(!scripts.length)throw Error('Missing script: '+file);
@@ -112,7 +112,7 @@ jobs:
           npm install --no-save playwright@1.55.0
           npx playwright install --with-deps chromium
 
-      - name: Test role screens, Gate kiosk and Flow Board preview
+      - name: Test role screens, Gate kiosk and retired presentation routes
         run: node tests/browser_smoke.js
 
       - name: Audit self-hosted browser Gate with external CDN blocked
@@ -127,7 +127,6 @@ jobs:
           name: parkpulse-browser-audit
           path: |
             homepage-audit.png
-            flowboard-audit.png
             gate-audit.png
             gate-v13-*-audit.png
           if-no-files-found: ignore

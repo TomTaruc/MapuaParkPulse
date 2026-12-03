@@ -3247,9 +3247,11 @@ def build_gate_state(conn: sqlite3.Connection, lane: str) -> dict:
                     issued_at DESC LIMIT 1""",
         (lane, t),
     ).fetchone()
+    # Equal millisecond timestamps are possible for consecutive reads.
+    # The SQLite insertion order breaks ties without changing lane ownership.
     latest_decision_row = conn.execute(
         """SELECT * FROM gate_authorizations WHERE lane=?
-           ORDER BY issued_at DESC LIMIT 1""",
+           ORDER BY issued_at DESC, rowid DESC LIMIT 1""",
         (lane,),
     ).fetchone()
 
@@ -3316,7 +3318,7 @@ def build_gate_state(conn: sqlite3.Connection, lane: str) -> dict:
     authorization = actionable or last_decision
     history_rows = conn.execute(
         """SELECT * FROM gate_authorizations WHERE lane=?
-           ORDER BY issued_at DESC LIMIT 5""",
+           ORDER BY issued_at DESC, rowid DESC LIMIT 5""",
         (lane,),
     ).fetchall()
     history = []
@@ -3566,10 +3568,8 @@ class Handler(BaseHTTPRequestHandler):
         # Static pages
         if path in ("/", "/portal", "/portal.html"):
             return self.serve_file(ROOT / "portal.html")
-        if path in ("/flowboard", "/FlowBoard.html"):
-            return self.serve_file(ROOT / "FlowBoard.html")
-        if path in ("/StageBoard.html", "/board", "/legacy-board"):
-            return self.serve_file(ROOT / "StageBoard.html")
+        if path.rstrip("/").lower() in ("/flowboard", "/flowboard.html", "/stageboard", "/stageboard.html", "/board", "/legacy-board"):
+            return self.respond(410, {"error": "Presentation board retired. Use the homepage to access the parking portals."})
         if path in ("/student", "/admin", "/index.html"):
             return self.serve_file(ROOT / "index.html")
         if path in ("/gate", "/gate.html", "/kiosk"):

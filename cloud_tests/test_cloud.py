@@ -56,6 +56,18 @@ class CloudAudit(unittest.TestCase):
     def login(self,user,password,portal):
         return self.request("/api/auth/login",{"username":user,"password":password,"portal":portal})
 
+    def test_presentation_routes_retired_without_affecting_portals(self):
+        for route in ("/flowboard", "/FlowBoard.html", "/StageBoard.html",
+                      "/stageboard", "/board", "/legacy-board", "/flowboard/"):
+            self.assertEqual(self.request(route)[0], 410, route)
+        for route in ("/", "/student", "/admin", "/gate", "/Basement_Map_Vector.svg"):
+            with urlopen(self.base + route, timeout=15) as response:
+                self.assertEqual(response.status, 200, route)
+                html = response.read()
+                for link in (b'href="/flowboard"', b'href="/legacy-board"', b'href="/board"'):
+                    self.assertNotIn(link, html)
+        self.assertEqual(self.request("/api/public/summary")[0], 200)
+
     def test_cloud_security_and_restart(self):
         self.assertEqual(self.request("/api/health")[0],200)
         self.assertEqual(self.login("admin.demo","DemoAdmin#26","staff")[0],401)

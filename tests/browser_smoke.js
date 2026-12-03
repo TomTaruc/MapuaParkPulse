@@ -285,27 +285,10 @@ async function main() {
     await shot(home, "homepage-1280x850.png", true);
     await assertViewport(home, "home@1280x850", [".roles", ".role"]);
 
-    const board = await openPage(context, "flowboard@1280x850");
-    await board.goto(base + "/flowboard", { waitUntil: "domcontentloaded" });
-    assert.equal(await board.locator("#stage .node").count(), 20, "Flowboard screen count");
-    assert.equal(await board.locator("#links path.edge").count(), 31, "Directed arrow count");
-    assert(await board.locator(".historical-banner").count() === 1, "Historical Guard banner required");
-    assert.equal(await board.locator("#switchGuard").count(), 0, "Guard live button retired");
-    assert.equal(await board.locator("#switchGate").count(), 1, "Gate kiosk live button required");
-    assert.equal(await board.locator("#node-H00_home iframe").count(), 1, "Homepage preview must be an actual page");
-    await board.frameLocator("#node-H00_home iframe").locator(".roles .role").first().waitFor({ timeout: 15000 });
-    await board.locator("#node-H00_home").click();
-    assert(await board.locator("#info").evaluate(n => n.classList.contains("visible")), "Home details must open");
-    await board.locator("#showScreen").click();
-    assert(await board.locator("#lightHome").isVisible(), "Homepage preview lightbox must open");
-    await board.locator("#lightbox button").click();
-    await board.locator("#board-run").click();
-    await board.locator("#switchGate").click();
-    await board.frameLocator("#liveGate").locator("#plateInput").waitFor({ timeout: 15000 });
-    assert((await board.locator("#liveStatus").innerText()).includes("Gate kiosk"), "Live overlay must switch to Gate kiosk");
-    await board.locator('#livePrototype button[onclick="closeLive()"]').click();
-    await shot(board, "flowboard-audit.png");
-    await assertViewport(board, "flowboard@1280x850", ["#stage", "#board-run"]);
+    assert.equal(await home.locator('a[href="/flowboard"],a[href="/legacy-board"],a[href="/board"]').count(),0,"No presentation links on homepage");
+    for(const route of ["/flowboard","/FlowBoard.html","/StageBoard.html","/stageboard","/board","/legacy-board","/flowboard/"]){
+      assert.equal((await fetch(base+route)).status,410,"Retired presentation route "+route);
+    }
 
     const student = await openPage(context, "student@1280x850");
     const admin = await openPage(context, "admin@1280x850");
@@ -518,7 +501,7 @@ async function main() {
     // Only one kiosk page should own live-camera automation during the proofs
     // below; otherwise several polling pages race to acknowledge/cross.
     await gate.close();
-    await board.close();
+
 
     // V6: deterministic mocked local-webcam kiosk. The preview body is a real
     // decoded 1x1 PNG in a valid multipart frame; status, measurements and
@@ -1712,7 +1695,7 @@ async function main() {
       assert.deepEqual(issues, [], `${label} had unexpected console/page/network failures: ${issues.join(" | ")}`);
     }
 
-    console.log("PASS browser: Home/Gate navigation, 20 nodes, 31 arrows, Guard retired, manual entry/exit updates Student, Admin registry/cameras/visits/settings, authenticated live camera entry→auto-park→exit→slot-release with no manual reauthorization, V3 transient ack/crossing recovery with stable request identity and stale/application rejection safety, fallback countdown cancel and honest cross errors, safe text rendering, compact Student assignment panel plate/bay/zone/state/times/SVG ring with automatic clearing, Gate automation-first evidence/decision/barrier/workflow panel with real localhost MJPEG preview wiring from the managed worker, V6 camera lane switching that restarts one local worker without carrying entrance OCR into exit, V6 stale-frame/disconnect handling with exact worker errors and no extra authorize/cross calls, preserved live-OCR-versus-simulated provenance separation, V5 valid elapsed-time formatting and no NaN/Invalid Date rendering, V5 non-overlapping confirmed/reserved/unavailable counts in Gate/reports/CSV, V5 unrelated denial separated from actionable approval, V5 undelivered synthetic worker exits nonzero without `-> None`, readable full-width Admin registry with collapsible add form, all 12 Admin sections at desktop/mobile with unsaved-draft and modal focus checks, camerakey heartbeat auth/redaction, malformed settings and queue observation validation, real vision_worker entrance/exit and lane-mismatch rejection, cross-system count/visit/bay agreement across Student/Admin/Gate/public summary/reports/CSV/legacy state, screenshot viewports 1280x850/1366x768/390x844, zero unexpected console/page/network failures");
+    console.log("PASS browser: Home/Gate navigation, presentation boards and Guard retired, manual entry/exit updates Student, Admin registry/cameras/visits/settings, authenticated live camera entry→auto-park→exit→slot-release with no manual reauthorization, V3 transient ack/crossing recovery with stable request identity and stale/application rejection safety, fallback countdown cancel and honest cross errors, safe text rendering, compact Student assignment panel plate/bay/zone/state/times/SVG ring with automatic clearing, Gate automation-first evidence/decision/barrier/workflow panel with real localhost MJPEG preview wiring from the managed worker, V6 camera lane switching that restarts one local worker without carrying entrance OCR into exit, V6 stale-frame/disconnect handling with exact worker errors and no extra authorize/cross calls, preserved live-OCR-versus-simulated provenance separation, V5 valid elapsed-time formatting and no NaN/Invalid Date rendering, V5 non-overlapping confirmed/reserved/unavailable counts in Gate/reports/CSV, V5 unrelated denial separated from actionable approval, V5 undelivered synthetic worker exits nonzero without `-> None`, readable full-width Admin registry with collapsible add form, all 12 Admin sections at desktop/mobile with unsaved-draft and modal focus checks, camerakey heartbeat auth/redaction, malformed settings and queue observation validation, real vision_worker entrance/exit and lane-mismatch rejection, cross-system count/visit/bay agreement across Student/Admin/Gate/public summary/reports/CSV/legacy state, screenshot viewports 1280x850/1366x768/390x844, zero unexpected console/page/network failures");
   } finally {
     if (browser) await browser.close();
     server.kill("SIGTERM");
