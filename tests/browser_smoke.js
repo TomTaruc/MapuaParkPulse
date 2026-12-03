@@ -295,6 +295,8 @@ async function main() {
     async function login(page, route, user, password) {
       await page.goto(base + route, { waitUntil: "domcontentloaded" });
       assert.deepEqual(await page.locator(".hub-nav a").allTextContents(), ["Home"], "Role navigation must only return Home");
+      if(route==="/student" && user==="202600001" && !(fs.existsSync("student-login-capture.png")))await shot(page,"student-login-capture.png",true);
+      if(route==="/admin" && !(fs.existsSync("admin-login-capture.png")))await shot(page,"admin-login-capture.png",true);
       if (route === "/student") {
         await page.locator("#studentUser").fill(user);
         await page.locator("#studentPass").fill(password);
@@ -334,8 +336,8 @@ async function main() {
     await shot(admin, "admin-overview-1280x850.png", true);
     for (const tab of ADMIN_TABS) {
       await checkAdminTab(admin, tab, "admin@1280x850");
-      if (tab === "registry") await shot(admin, "admin-registry-1280x850.png", true);
-      if (tab === "flags") await shot(admin, "admin-discrepancies-1280x850.png", true);
+      await admin.evaluate(()=>window.scrollTo(0,0));
+      await shot(admin, "admin-"+tab+"-capture.png", true);
     }
     await checkAdminTab(admin, "overview", "admin@1280x850");
     await assertNoBadDates(admin, "admin@1280x850");
