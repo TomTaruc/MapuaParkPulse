@@ -3566,10 +3566,8 @@ class Handler(BaseHTTPRequestHandler):
         # Static pages
         if path in ("/", "/portal", "/portal.html"):
             return self.serve_file(ROOT / "portal.html")
-        if path in ("/flowboard", "/FlowBoard.html"):
-            return self.serve_file(ROOT / "FlowBoard.html")
-        if path in ("/StageBoard.html", "/board", "/legacy-board"):
-            return self.serve_file(ROOT / "StageBoard.html")
+        if path.rstrip("/").lower() in ("/flowboard", "/flowboard.html", "/stageboard", "/stageboard.html", "/board", "/legacy-board"):
+            return self.respond(410, {"error": "Presentation board retired. Use the homepage to access the parking portals."})
         if path in ("/student", "/admin", "/index.html"):
             return self.serve_file(ROOT / "index.html")
         if path in ("/gate", "/gate.html", "/kiosk"):

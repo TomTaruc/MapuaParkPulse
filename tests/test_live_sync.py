@@ -3,7 +3,7 @@
 These tests exercise the real SQLite-backed server over HTTP. They cover the
 legacy Student/Admin state adapter, enrollment/sticker authorization, paper
 plates without a physical sticker scan, the simulated barrier lifecycle,
-camera authentication, denial auditing, and preservation of the FlowBoard art.
+camera authentication, denial auditing, and retirement of presentation boards.
 """
 from __future__ import annotations
 
@@ -230,7 +230,7 @@ class ParkPulseAudit(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(health["status"], "ok")
 
-        for route in ("/", "/student", "/admin", "/flowboard", "/board"):
+        for route in ("/", "/student", "/admin", "/gate"):
             with urlopen(self.base_url + route, timeout=10) as response:
                 self.assertEqual(response.status, 200, route)
                 self.assertIn(b"<html", response.read(200).lower())
@@ -250,29 +250,21 @@ class ParkPulseAudit(unittest.TestCase):
         self.assertEqual(document["state"]["bay"]["S-01"], "occupied")
         self.assertEqual(document["state"]["bay"]["S-11"], "available")
 
-    def test_flowboard_artwork_is_preserved(self):
-        board = (Path(server.__file__).resolve().parent / "FlowBoard.html").read_text(
-            encoding="utf-8"
-        )
-        begin = board.index("const screens=") + len("const screens=")
-        end = board.index(";\nconst edges=", begin)
-        edge_begin = board.index("const edges=", end) + len("const edges=")
-        edge_end = board.index(";\nconst byId=", edge_begin)
-        screens = json.loads(board[begin:end])
-        edges = json.loads(board[edge_begin:edge_end])
-        ids = {screen["id"] for screen in screens}
-        self.assertEqual(len(ids), 20)
-        self.assertEqual(len(edges), 31)
-        self.assertIn("H00_home", ids)
-        self.assertIn("A00_admin_login", ids)
-        self.assertTrue(all(e["source"] in ids and e["target"] in ids for e in edges))
-
-        stage = (Path(server.__file__).resolve().parent / "StageBoard.html").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn('id="switchGuard" disabled', stage)
-        self.assertNotIn("openLive('guard')", stage)
-        self.assertNotIn("{student:'/student',guard:'/guard'", stage)
+    def test_presentation_boards_retired(self):
+        for route in ("/flowboard", "/FlowBoard.html", "/StageBoard.html",
+                      "/stageboard", "/board", "/legacy-board", "/flowboard/"):
+            status, body = self.api(route)
+            self.assertEqual(status, 410, route)
+            self.assertIn("Presentation board retired", body["error"])
+        for route in ("/", "/gate", "/student", "/admin"):
+            with urlopen(self.base_url + route, timeout=10) as response:
+                self.assertEqual(response.status, 200)
+                html = response.read().decode("utf-8")
+                for link in ('href="/flowboard"', 'href="/legacy-board"', 'href="/board"'):
+                    self.assertNotIn(link, html)
+        with urlopen(self.base_url + "/Basement_Map_Vector.svg", timeout=10) as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn(b"<svg", response.read())
 
     def test_v9_registry_login_and_reset(self):
         admin = self.admin_token()

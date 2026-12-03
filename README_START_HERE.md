@@ -1,6 +1,6 @@
 # Mapúa ParkPulse — camera-automated functional prototype
 
-This package keeps the original V6.1 ParkPulse visual identity, illustrated basement map, Flow Board artwork and Student/Admin dashboards, and adds the approved camera-automated gate workflow. The Guard is **not** a system user: routine observations come from cameras, and physical guards only report discrepancies that an Administrator records and resolves.
+This package keeps the original V6.1 ParkPulse visual identity, illustrated basement map and Student/Admin dashboards, and adds the approved camera-automated gate workflow. The Guard is **not** a system user: routine observations come from cameras, and physical guards only report discrepancies that an Administrator records and resolves.
 
 ## 1. Windows PowerShell setup (exact local commands)
 
@@ -41,8 +41,7 @@ python server.py --host 127.0.0.1 --port 3000
 | `/student` | Student portal: availability, basement map, congestion, notices, visit/pass |
 | `/gate` | Simulated gate kiosk: plate verification, slot assignment, barrier, crossing |
 | `/admin` | Administrator portal: occupancy, corrections, registry, cameras, visits, reports, settings |
-| `/flowboard` | 20 screens / 31 arrows; Guard screens are labelled historical artwork |
-| `/legacy-board` | Preserved original presentation artwork |
+| Former presentation board routes | Retired (HTTP 410); artwork remains in Git history |
 
 `/guard` and the old Guard APIs return `410`. Gate mutations and the demo-plate helper are restricted to loopback clients; do not expose them publicly. Student and Admin use separate browser-session tokens on the same SQLite server.
 
@@ -336,7 +335,7 @@ layouts were refined without replacing the original visual identity.
 | Inferred parking | `evidence_type=inferred_parking` | Parking inferred from an authorized crossing, not seen by a bay camera |
 | Real bay evidence | `evidence_type=bay_camera` | Bay camera observation |
 | Inferred release | `evidence_type=inferred_release` | Bay release inferred from an exit crossing |
-| Historical artwork | FlowBoard/StageBoard Guard screens | Reference only; no live Guard route or account |
+| Historical artwork | Archived in Git history | No public board or Guard route |
 
 `sourceMode`, `source`, `simulated`, `evidence_type`, `recognitionSource` and
 `barrierSimulated` are separate fields. A live plate decision can therefore have
@@ -383,13 +382,13 @@ $env:PYTHONPATH = 'C:\ppvision'
 python -m unittest tests.test_vision_worker -v
 ```
 
-The Python suite covers the SQLite HTTP API, enrollment/sticker denials, authoritative gate state, schema v5 migrations, lane concurrency, expiry recovery, idempotent ack/cross, validation and provenance, camera keys, paper-plate OCR logic, bounded worker delivery retries, source labelling, early transport replay resolution, exact denial replay, explicit event identity/provenance, frozen worker observations, disabled simulation-assistance reporting and preserved artwork, the V4 UAT regressions for bay ownership, one availability contract, camera-key authentication, registry/settings validation, non-plate event receipts and Student assignment payloads, plus V5 non-overlapping occupancy classification and synthetic delivery-status regressions. Browser E2E evidence is produced by `tests/browser_smoke.js` (homepage/FlowBoard, denied and approved gate cycles, authenticated live camera entry→auto-park→exit→slot-release with no manual reauthorization, transient ack/crossing recovery, stale response rejection, safe DOM rendering, Student assignment display, Gate automation-first panel, valid elapsed-time rendering, non-overlapping counts, unrelated-denial separation, full-width Admin registry, all Admin tabs at three viewports, real worker CLI flows and cross-system count agreement). V6/V7 add deterministic real-localhost-preview, lane-switch, disconnect, stop, 503-then-success reconnect, ROI guide, generation-bound stream sessions, newest-frame OCR consumption, and XSS/mobile camera blocks. Screenshot and evidence details are in `QA_SUMMARY.md` and `V4_UAT_ACCEPTANCE_REPORT.md`. Current Python total: **161 tests, all passing** (42 live-sync/API, 81 worker, 24 camera manager, 4 schema migration, 7 UAT V4, 3 V5 classification); zero failures or skips. Physical printed-plate webcam recognition remains an owner-dependent manual check and is not claimed by these suites.
+The Python suite covers the SQLite HTTP API, enrollment/sticker denials, authoritative gate state, schema v5 migrations, lane concurrency, expiry recovery, idempotent ack/cross, validation and provenance, camera keys, paper-plate OCR logic, bounded worker delivery retries, source labelling, early transport replay resolution, exact denial replay, explicit event identity/provenance, frozen worker observations, disabled simulation-assistance reporting and preserved artwork, the V4 UAT regressions for bay ownership, one availability contract, camera-key authentication, registry/settings validation, non-plate event receipts and Student assignment payloads, plus V5 non-overlapping occupancy classification and synthetic delivery-status regressions. Browser E2E evidence is produced by `tests/browser_smoke.js` (homepage and retired presentation routes, denied and approved gate cycles, authenticated live camera entry→auto-park→exit→slot-release with no manual reauthorization, transient ack/crossing recovery, stale response rejection, safe DOM rendering, Student assignment display, Gate automation-first panel, valid elapsed-time rendering, non-overlapping counts, unrelated-denial separation, full-width Admin registry, all Admin tabs at three viewports, real worker CLI flows and cross-system count agreement). V6/V7 add deterministic real-localhost-preview, lane-switch, disconnect, stop, 503-then-success reconnect, ROI guide, generation-bound stream sessions, newest-frame OCR consumption, and XSS/mobile camera blocks. Screenshot and evidence details are in `QA_SUMMARY.md` and `V4_UAT_ACCEPTANCE_REPORT.md`. Current Python total: **161 tests, all passing** (42 live-sync/API, 81 worker, 24 camera manager, 4 schema migration, 7 UAT V4, 3 V5 classification); zero failures or skips. Physical printed-plate webcam recognition remains an owner-dependent manual check and is not claimed by these suites.
 
 ### QA checklist for your presentation
 
 - [ ] Homepage shows Student, Gate kiosk and Administrator portals; no Guard login
-- [ ] `/flowboard` shows 20 nodes, 31 arrows, the historical Guard banner, and a working Gate kiosk live overlay
-- [ ] `/legacy-board` retains the original screen artwork; basement map SVG is unchanged
+- [ ] Former presentation routes return HTTP 410; no links remain on the operational portals
+- [ ] Basement map SVG and all three operational portals remain available
 - [ ] Student and Admin sign in independently; shared counts agree
 - [ ] Kiosk denies `ZZZ9999` without a slot or barrier raise
 - [ ] Paper plate `ABC1234` is read from the webcam, appears in the open kiosk, assigns a slot, and completes the simulated crossing without manual plate re-entry or a second authorization
@@ -429,7 +428,7 @@ The Python suite covers the SQLite HTTP API, enrollment/sticker denials, authori
 | Admin correction rejected with `409 Active visit owns this bay` | Expected ownership guard. Close/turn away the visit before releasing the bay; the attempt is recorded as a discrepancy. |
 | Gate kiosk shows no decision | Keep the tab open; it polls every 1.5 s. Check that the worker targets the same `--server` and lane. |
 | Port already in use | Stop the previous server cleanly or pass another `--port`. |
-| `410` on `/guard` | Expected: Guard is retired. FlowBoard/StageBoard Guard artwork is historical only. |
+| `410` on `/guard` | Expected: Guard and presentation boards are retired. |
 | Browser tests cannot find Chromium | Run `npx playwright install chromium` (add `--with-deps` on Linux CI). |
 | Registry create/update rejected with `400`/`409` | Dates must be real calendar `YYYY-MM-DD` with `effectiveTo` on/after `effectiveFrom`; plate (`LLLDDDD`) and sticker (`STK-YYYY-NNN`) must be supplied together and be unique. Registry rows are distinct from portal accounts. |
 | Settings rejected with `400` | `queue_bands` needs exactly `LOW`/`MODERATE`/`HEAVY` as ordered, continuous integer pairs; booleans and `pilot_notes` are typed-checked. Previous settings are preserved; a `QUEUE_OBSERVATION` still works. |
