@@ -1,0 +1,36 @@
+name: V20 screenshot evidence
+on:
+  push:
+    branches: [evidence/v20-screenshots]
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: python -m pip install numpy==1.26.4
+      - run: python seed_demo.py > /dev/null
+      - run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Capture local portal screens
+        run: node tests/capture_v20.js
+      - name: Capture hosted kiosk with synthetic OCR frames
+        if: always()
+        run: |
+          python ocr_assets.py
+          node tests/capture_v20_cloud.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parkpulse-v20-all-screens
+          path: |
+            *-capture.png
+            *-1280x850.png
+            gate-v13-*-audit.png
+          if-no-files-found: error
