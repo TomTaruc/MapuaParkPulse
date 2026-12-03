@@ -1166,12 +1166,22 @@ class ParkPulseAudit(unittest.TestCase):
         self.assertEqual(status, 200, denied)
         self.assertFalse(denied["ok"])
 
+        # Force a timestamp tie to exercise the exact regression seen in CI.
+        with server.LOCK:
+            conn = server.get_db()
+            issued = conn.execute("SELECT issued_at FROM gate_authorizations WHERE id=?",
+                                  (read["authorizationId"],)).fetchone()["issued_at"]
+            conn.execute("UPDATE gate_authorizations SET issued_at=? WHERE id=?",
+                         (issued, denied["authorizationId"]))
+            conn.commit()
+
         gate = self.gate_pending("entrance")
         self.assertEqual(gate["actionableAuthorization"]["id"], read["authorizationId"])
         self.assertEqual(gate["actionableAuthorization"]["decision"], "approved")
         self.assertEqual(gate["lastPlateDecision"]["decision"], "denied")
         self.assertEqual(gate["authorization"]["decision"], "approved")
         self.assertEqual(len(gate["authorizationHistory"]), 2)
+        self.assertEqual(gate["authorizationHistory"][0]["id"], denied["authorizationId"])
         self.assertEqual(len(gate["queue"]), 1)
         self.assertEqual(gate["queue"][0]["sourceMode"], "live")
         self.assertTrue(gate["barrierCommand"]["simulated"])

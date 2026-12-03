@@ -3247,9 +3247,11 @@ def build_gate_state(conn: sqlite3.Connection, lane: str) -> dict:
                     issued_at DESC LIMIT 1""",
         (lane, t),
     ).fetchone()
+    # Equal millisecond timestamps are possible for consecutive reads.
+    # The SQLite insertion order breaks ties without changing lane ownership.
     latest_decision_row = conn.execute(
         """SELECT * FROM gate_authorizations WHERE lane=?
-           ORDER BY issued_at DESC LIMIT 1""",
+           ORDER BY issued_at DESC, rowid DESC LIMIT 1""",
         (lane,),
     ).fetchone()
 
@@ -3316,7 +3318,7 @@ def build_gate_state(conn: sqlite3.Connection, lane: str) -> dict:
     authorization = actionable or last_decision
     history_rows = conn.execute(
         """SELECT * FROM gate_authorizations WHERE lane=?
-           ORDER BY issued_at DESC LIMIT 5""",
+           ORDER BY issued_at DESC, rowid DESC LIMIT 5""",
         (lane,),
     ).fetchall()
     history = []
