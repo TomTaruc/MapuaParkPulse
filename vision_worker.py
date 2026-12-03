@@ -121,7 +121,7 @@ PLATE_SEPARATORS = r"[\s\-_./·]"
 # A second pass is opt-in only when explicitly requested or justified.
 DEFAULT_PAPER_UPSCALE = 1.5
 DEFAULT_PAPER_OCR_PASSES = "otsu"
-DEFAULT_OCR_INTERVAL_S = 0.5
+DEFAULT_OCR_INTERVAL_S = 0.25
 DEFAULT_PREVIEW_FPS = 20.0
 DEFAULT_CAPTURE_WIDTH = 960
 DEFAULT_CAPTURE_HEIGHT = 720
@@ -759,6 +759,10 @@ class VisionPipeline:
         except Exception as error:
             print(f"[VISION] OCR read failed: {error}", file=sys.stderr)
             return []
+        return self._parse_ocr_readings(readings)
+
+    @staticmethod
+    def _parse_ocr_readings(readings) -> list[tuple[str, float]]:
         parsed = []
         for item in readings:
             if isinstance(item, dict):
@@ -841,6 +845,59 @@ class VisionPipeline:
             self._paper_candidates.pop(plate, None)
             return True
 
+    def _fast_paper_read(self, crop) -> Optional[DetectionResult]:
+        """Recognition-only path for a clearly isolated single-line plate.
+
+        Skip EasyOCR's detector only for a bright, rectangular candidate with
+        adequate contrast. Uncertain or unsupported reads fall back to the
+        original detector + OCR. Never infer text from registered plates.
+        """
+        reader = self.ocr_reader
+        recognize = getattr(reader, "recognize", None)
+        if not callable(recognize) or self.paper_ocr_passes != "otsu":
+            return None
+        try:
+            h, w = crop.shape
+            lo, hi = np.percentile(crop[::2, ::2], [10, 90])
+            if hi < 150 or hi - lo < 70:
+                return None
+            bright = crop >= max(135, (float(lo) + float(hi)) / 2)
+            ys = np.flatnonzero(bright.sum(axis=1) >= w * .13)
+            xs = np.flatnonzero(bright.sum(axis=0) >= h * .13)
+            if not len(xs) or not len(ys):
+                return None
+            x1, x2, y1, y2 = int(xs[0]), int(xs[-1])+1, int(ys[0]), int(ys[-1])+1
+            bw, bh = x2-x1, y2-y1
+            if not (bw >= max(120, w*.25) and bh >= max(36, h*.20)
+                    and 1.8 <= bw/bh <= 6.5 and bw < w*.96 and bh < h*.98):
+                return None
+            if bright[y1:y2, x1:x2].mean() < .55:
+                return None
+            inset = max(1, round(bh*.025))
+            inner = crop[y1+inset:y2-inset, x1+inset:x2-inset]
+            if inner.size == 0:
+                return None
+            # Bound OCR work without upscaling already readable characters.
+            ih, iw = inner.shape
+            scale = min(1.0, 560/iw, 160/ih)
+            if scale < 1 and ih*scale >= 48:
+                inner = cv2.resize(inner, (round(iw*scale), round(ih*scale)),
+                                   interpolation=cv2.INTER_AREA)
+            margin = max(6, round(inner.shape[0]*.10))
+            image = np.pad(inner, margin, constant_values=255)
+            ph, pw = image.shape
+            readings = recognize(image, horizontal_list=[[0,pw,0,ph]],
+                                 free_list=[], detail=1, reformat=False)
+            result = self._select_plate_reading(self._parse_ocr_readings(readings or []))
+            if (result is not None and re.fullmatch(r"[A-Z]{3}[0-9]{4}", result.plate)
+                    and result.confidence >= max(.85, self.confidence_threshold)):
+                return result
+        except Exception:
+            # The original OCR path remains authoritative on unsupported images,
+            # recognition API failures, weak confidence or unusual plate formats.
+            pass
+        return None
+
     def process_paper_frame(self, frame, captured_at=None) -> list[DetectionResult]:
         """Read a paper plate directly from a frame, without vehicle detection.
 
@@ -856,10 +913,12 @@ class VisionPipeline:
         if crop.size == 0:
             return []
 
-        readings: list[tuple[str, float]] = []
-        for image in self._prepare_plate_image(crop):
-            readings.extend(self._ocr_readings(image))
-        result = self._select_plate_reading(readings)
+        result = self._fast_paper_read(crop)
+        if result is None:
+            readings: list[tuple[str, float]] = []
+            for image in self._prepare_plate_image(crop):
+                readings.extend(self._ocr_readings(image))
+            result = self._select_plate_reading(readings)
         # A second independent image preprocessing pass is useful only for
         # a plate-shaped but nonstandard read. Never substitute characters
         # or look up a similar registered plate. Repeated frame confirmation

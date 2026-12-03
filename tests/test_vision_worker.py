@@ -1626,6 +1626,36 @@ class VisionWorkerV6Audit(unittest.TestCase):
             self.assertIs(pipeline._open_webcam(0),good)
             fake.VideoCapture.assert_called_once_with(0)
 
+    def test_v17_fast_paper_recognition_preserves_confirmation_and_fallback(self):
+        # A distinct bright plate rectangle on a darker camera ROI.
+        frame = np.full((240, 480, 3), 25, dtype=np.uint8)
+        frame[75:165, 100:380] = 235
+        for x in range(130, 340, 30):
+            frame[95:145, x:x+8] = 20
+        pipeline = self.new_pipeline(paper_confirm_frames=2)
+        reader = FakeOCRReader([([], "ABC1234", .98)])
+        reader.recognize = unittest.mock.Mock(return_value=[([], "ABC1234", .94)])
+        pipeline._ocr_reader = reader
+        self.assertEqual(pipeline.process_paper_frame(frame), [])
+        result = pipeline.process_paper_frame(frame)
+        self.assertEqual([r.plate for r in result], ["ABC1234"])
+        self.assertEqual(reader.recognize.call_count, 2)
+        self.assertEqual(len(reader.calls), 0, "Strong isolated plates skip detector")
+        for reading in ([([], "ABC1234", .71)], [([], "ABC12O4", .99)], []):
+            fallback = self.new_pipeline(paper_confirm_frames=1)
+            other = FakeOCRReader([([], "ZZZ9999", .93)])
+            other.recognize = unittest.mock.Mock(return_value=reading)
+            fallback._ocr_reader = other
+            result = fallback.process_paper_frame(frame)
+            self.assertEqual([r.plate for r in result], ["ZZZ9999"])
+            self.assertEqual(len(other.calls), 1, "Uncertain fast reads use original OCR")
+        fallback = self.new_pipeline(paper_confirm_frames=1)
+        other = FakeOCRReader([([], "ABC1234", .93)])
+        other.recognize = unittest.mock.Mock(side_effect=RuntimeError("unsupported"))
+        fallback._ocr_reader = other
+        self.assertEqual(fallback.process_paper_frame(frame)[0].plate, "ABC1234")
+        self.assertEqual(len(other.calls), 1)
+
     def test_v11_continuous_paper_read_requires_absence_to_rearm(self):
         pipeline=self.new_pipeline(paper_confirm_frames=1,duplicate_suppression_ms=0)
         frame=self.make_frame()
