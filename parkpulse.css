@@ -318,13 +318,49 @@ code {
 .notice {
   background: var(--red-soft);
   border: 1px solid var(--red-border);
-  border-left: 4px solid var(--red);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   padding: 12px 16px;
   margin: 0 0 16px;
   line-height: 1.5;
   font-size: 13px;
   color: #4a1a23;
+}
+
+.view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.view-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.view-switch button:hover:not([aria-pressed="true"]) {
+  background: var(--surface-subtle);
+  color: var(--black);
+}
+
+.view-switch button[aria-pressed="true"] {
+  background: var(--black);
+  color: #ffffff;
 }
 
 .empty {

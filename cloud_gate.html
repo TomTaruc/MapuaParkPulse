@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Mapúa ParkPulse | Gate</title>
-  <link rel="stylesheet" href="/parkpulse.css?v=15">
+  <link rel="stylesheet" href="/parkpulse.css?v=16">
   <style>
     .title {
       align-items: center;
@@ -13,16 +13,23 @@
     .title h1 {
       margin: 2px 0 4px;
     }
+    .title-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
     .mode-label {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       font-size: 11.5px;
-      font-weight: 750;
-      letter-spacing: 0.02em;
-      color: var(--red-deep);
-      border: 1px solid var(--red-border);
-      background: var(--red-soft);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+      background: var(--surface);
       padding: 6px 11px;
       border-radius: 999px;
       white-space: nowrap;
@@ -54,7 +61,7 @@
       display: block;
       margin-top: 5px;
     }
-    button {
+    button:not(.view-tab) {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -70,7 +77,7 @@
       white-space: nowrap;
       transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
-    button:hover:not(:disabled) {
+    button:not(.view-tab):hover:not(:disabled) {
       background: var(--red-hover);
       border-color: var(--red-hover);
     }
@@ -139,7 +146,6 @@
       min-height: 36px;
       padding: 8px 12px;
       border: 1px solid var(--border);
-      border-left: 3px solid var(--border-strong);
       border-radius: var(--radius-sm);
       background: var(--surface-subtle);
       font-size: 13px;
@@ -183,7 +189,6 @@
       font-weight: 750;
       font-size: 13.5px;
       border: 1px solid var(--border);
-      border-left: 4px solid var(--border-strong);
       border-radius: var(--radius-sm);
       background: var(--surface);
       padding: 8px 12px;
@@ -192,13 +197,11 @@
     }
     .decision.approved {
       border-color: var(--ok-border);
-      border-left-color: var(--ok);
       background: var(--ok-bg);
       color: var(--ok);
     }
     .decision.denied {
       border-color: var(--red-border);
-      border-left-color: var(--red);
       background: var(--red-soft);
       color: var(--red-deep);
     }
@@ -321,6 +324,126 @@
       color: var(--black);
       font-variant-numeric: tabular-nums;
     }
+    /* Optional Prototype Detail Panel (hidden in default Standard view) */
+    .prototype-detail {
+      margin-top: 16px;
+      display: grid;
+      gap: 16px;
+    }
+    .detail-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .detail-head h2 {
+      margin: 2px 0 0;
+      font-size: 16px;
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .detail-cell {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      padding: 10px 12px;
+      min-width: 0;
+    }
+    .detail-cell span {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 750;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .detail-cell strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--black);
+      overflow-wrap: anywhere;
+    }
+    .proto-workflow {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .proto-workflow li {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 11px;
+      background: var(--surface);
+      min-width: 0;
+    }
+    .proto-workflow li > b {
+      display: inline-grid;
+      place-items: center;
+      width: 21px;
+      height: 21px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #e7eaee;
+      color: var(--ink-secondary);
+      font-size: 11px;
+    }
+    .proto-workflow li strong {
+      display: block;
+      font-size: 12.5px;
+      color: var(--black);
+    }
+    .proto-workflow li small {
+      display: block;
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .proto-workflow li[data-step-state="active"] {
+      border-color: var(--red-border);
+      background: var(--red-soft);
+    }
+    .proto-workflow li[data-step-state="active"] > b {
+      background: var(--red);
+      color: #ffffff;
+    }
+    .proto-workflow li[data-step-state="done"] {
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+    }
+    .proto-workflow li[data-step-state="done"] > b {
+      background: var(--ok);
+      color: #ffffff;
+    }
+    .proto-workflow li[data-step-state="blocked"] {
+      border-color: var(--red-border);
+      background: var(--red-soft);
+    }
+    .proto-workflow li[data-step-state="blocked"] > b {
+      background: var(--red-deep);
+      color: #ffffff;
+    }
+    .proto-notes {
+      margin: 12px 0 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      font-size: 12px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
     .backup {
       margin-top: 16px;
       display: flex;
@@ -364,7 +487,6 @@
       overflow-wrap: anywhere;
       margin: 0 0 14px;
       border: 1px solid var(--red-border);
-      border-left: 4px solid var(--red);
       border-radius: var(--radius-sm);
       background: var(--red-soft);
       padding: 11px 14px;
@@ -384,6 +506,12 @@
       .voice-controls {
         gap: 8px 10px;
       }
+      .detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .proto-workflow {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
     @media (max-width: 780px) {
       .grid {
@@ -393,6 +521,9 @@
         flex-wrap: wrap;
         align-items: flex-start;
       }
+      .title-actions {
+        justify-content: flex-start;
+      }
       .toolbar {
         padding: 12px 14px;
       }
@@ -401,6 +532,9 @@
       }
       .voice-controls button {
         margin-left: 0;
+      }
+      .proto-workflow {
+        grid-template-columns: 1fr;
       }
     }
     @media (max-width: 520px) {
@@ -434,6 +568,9 @@
       .metrics b {
         font-size: 22px;
       }
+      .detail-grid {
+        grid-template-columns: 1fr;
+      }
       .backup a {
         width: 100%;
         white-space: normal;
@@ -449,7 +586,7 @@
     }
   </style>
 </head>
-<body>
+<body data-kiosk-view="standard">
   <header class="top">
     <div class="top-inner">
       <div class="brand"><span>Mapúa</span><b>ParkPulse</b></div>
@@ -467,7 +604,13 @@
         <h1>Gate kiosk</h1>
         <p class="subtle">Vehicle entry and exit</p>
       </div>
-      <span class="mode-label">Simulated barrier and crossing</span>
+      <div class="title-actions">
+        <span class="mode-label">Simulated barrier and crossing</span>
+        <div class="view-switch" role="group" aria-label="Kiosk display mode">
+          <button type="button" class="view-tab" data-kiosk-view="standard" aria-pressed="true">Standard view</button>
+          <button type="button" class="view-tab" data-kiosk-view="detailed" aria-pressed="false">Detailed view</button>
+        </div>
+      </div>
     </div>
     <p id="error" role="alert"></p>
     <div id="kiosk">
@@ -524,6 +667,37 @@
         </section>
       </div>
     </div>
+
+    <section id="prototypeDetailPanel" class="prototype-detail" aria-label="Detailed prototype workflow and telemetry" hidden>
+      <div class="panel">
+        <div class="detail-head">
+          <div>
+            <p class="eyebrow">PROTOTYPE DETAIL</p>
+            <h2>Gate workflow &amp; transaction telemetry</h2>
+          </div>
+          <span class="pill">Live browser OCR · Simulated barrier</span>
+        </div>
+        <div class="detail-grid">
+          <div class="detail-cell"><span>Active lane</span><strong id="detailLane">Entrance</strong></div>
+          <div class="detail-cell"><span>Camera / OCR state</span><strong id="detailCamera">Camera stopped</strong></div>
+          <div class="detail-cell"><span>Detected plate</span><strong id="detailPlate">—</strong></div>
+          <div class="detail-cell"><span>Authorization result</span><strong id="detailDecision">Awaiting plate</strong></div>
+          <div class="detail-cell"><span>Slot assignment</span><strong id="detailBay">Parking slot: —</strong></div>
+          <div class="detail-cell"><span>Barrier state</span><strong id="detailBarrier">Closed</strong></div>
+          <div class="detail-cell"><span>Crossing state</span><strong id="detailCrossing">No active crossing</strong></div>
+          <div class="detail-cell"><span>Shared counts</span><strong id="detailCounts">— available · — occupied · — inside</strong></div>
+        </div>
+        <ol class="proto-workflow" style="margin-top:14px" aria-label="Simulated gate workflow steps">
+          <li id="protoStep1" data-step-state="pending"><b>1</b><div><strong>Plate evidence</strong><small id="protoStep1Note">Awaiting camera read</small></div></li>
+          <li id="protoStep2" data-step-state="pending"><b>2</b><div><strong>Server authorization</strong><small id="protoStep2Note">Eligibility not checked yet</small></div></li>
+          <li id="protoStep3" data-step-state="pending"><b>3</b><div><strong>Simulated barrier</strong><small id="protoStep3Note">Barrier closed</small></div></li>
+          <li id="protoStep4" data-step-state="pending"><b>4</b><div><strong>Simulated crossing</strong><small id="protoStep4Note">No active crossing</small></div></li>
+          <li id="protoStep5" data-step-state="pending"><b>5</b><div><strong>Occupancy sync</strong><small id="protoStep5Note">Updates Student &amp; Admin live</small></div></li>
+        </ol>
+        <p class="proto-notes"><strong>Prototype provenance:</strong> License plates are read locally inside the isolated OCR frame and verified on the server against active student enrollment, valid non-revoked stickers, and live slot capacity. Barrier movement and vehicle crossing remain simulated; for manual fallback entry or demo plate testing, open the local Gate backup below.</p>
+      </div>
+    </section>
+
     <section class="panel backup">
       <div>
         <h2>Backup camera</h2>
@@ -534,5 +708,77 @@
   </main>
   <footer class="footer"><strong>Created by Group TTLDLR: Taruc, Tan, Laguador, Dalog, Lozano, Ruanes - IE103-2-AC2</strong></footer>
   <script src="/browser-gate.js?revision=fast-scan-2"></script>
+  <script>
+    (function () {
+      const panel = document.getElementById('prototypeDetailPanel');
+      const tabs = Array.from(document.querySelectorAll('[data-kiosk-view]'));
+      function setView(mode) {
+        const next = mode === 'detailed' ? 'detailed' : 'standard';
+        document.body.dataset.kioskView = next;
+        if (panel) panel.hidden = next !== 'detailed';
+        tabs.forEach(btn => {
+          btn.setAttribute('aria-pressed', btn.dataset.kioskView === next ? 'true' : 'false');
+        });
+      }
+      tabs.forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.kioskView)));
+
+      function textOf(id) {
+        return (document.getElementById(id)?.textContent || '').trim();
+      }
+      function syncDetail() {
+        const laneVal = document.getElementById('lane')?.value === 'exit' ? 'Exit' : 'Entrance';
+        const cam = textOf('cameraStatus') || 'Camera stopped';
+        const plate = textOf('plate') || '—';
+        const decEl = document.getElementById('decision');
+        const dec = textOf('decision') || 'Awaiting plate';
+        const approved = decEl?.classList.contains('approved');
+        const denied = decEl?.classList.contains('denied');
+        const bay = textOf('bay') || 'Parking slot: —';
+        const barrier = textOf('barrier') || 'Closed';
+        const crossing = textOf('crossing') || 'No active crossing';
+        const avail = textOf('available') || '—';
+        const occ = textOf('occupied') || '—';
+        const inside = textOf('inside') || '—';
+
+        const map = {
+          detailLane: laneVal,
+          detailCamera: cam,
+          detailPlate: plate,
+          detailDecision: dec,
+          detailBay: bay,
+          detailBarrier: barrier,
+          detailCrossing: crossing,
+          detailCounts: `${avail} available · ${occ} occupied · ${inside} inside`
+        };
+        Object.entries(map).forEach(([id, val]) => {
+          const node = document.getElementById(id);
+          if (node) node.textContent = val;
+        });
+
+        const hasPlate = plate && plate !== '—';
+        const done = /confirmed|completed|released|parked/i.test(crossing);
+        const barrierOpen = /open|rais/i.test(barrier);
+        const setStep = (id, state, note) => {
+          const li = document.getElementById(id);
+          const small = document.getElementById(id + 'Note');
+          if (li) li.setAttribute('data-step-state', state);
+          if (small) small.textContent = note;
+        };
+        setStep('protoStep1', hasPlate ? 'done' : (/scanning|ready|ocr/i.test(cam) ? 'active' : 'pending'), hasPlate ? `Plate ${plate}` : cam);
+        setStep('protoStep2', approved ? 'done' : (denied ? 'blocked' : 'pending'), dec);
+        setStep('protoStep3', done ? 'done' : (barrierOpen ? 'active' : (denied ? 'blocked' : 'pending')), barrier);
+        setStep('protoStep4', done ? 'done' : (approved ? 'active' : (denied ? 'blocked' : 'pending')), crossing);
+        setStep('protoStep5', done ? 'done' : 'pending', done ? 'Shared counts updated' : 'Updates Student & Admin live');
+      }
+
+      const observer = new MutationObserver(syncDetail);
+      ['cameraStatus', 'plate', 'decision', 'bay', 'barrier', 'crossing', 'available', 'occupied', 'inside'].forEach(id => {
+        const node = document.getElementById(id);
+        if (node) observer.observe(node, { childList: true, characterData: true, attributes: true, subtree: true });
+      });
+      document.getElementById('lane')?.addEventListener('change', syncDetail);
+      syncDetail();
+    })();
+  </script>
 </body>
 </html>

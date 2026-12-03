@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mapúa ParkPulse | Parking Information</title><link rel="stylesheet" href="/parkpulse.css?v=15"><style>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mapúa ParkPulse | Parking Information</title><link rel="stylesheet" href="/parkpulse.css?v=16"><style>
 /* V15 Portal-Specific Styles (built on shared parkpulse.css tokens) */
 .top-inner{justify-content:flex-start;gap:16px}
 .top-inner .brand{order:1;flex:0 0 auto}
@@ -36,7 +36,7 @@
 .freshness span{font-size:12px;color:var(--muted)}
 
 .assignment-panel{padding:18px 20px}
-.assignment-panel[data-assignment-bay]{border-left:4px solid var(--red)}
+.assignment-panel[data-assignment-bay]{border-color:var(--red-border);box-shadow:0 2px 8px rgba(200,16,46,.05)}
 .assignment-panel .eyebrow{margin-bottom:8px}
 .assignment-panel .empty{padding:14px;margin-top:8px;text-align:left}
 .assignment-panel table{min-width:0;width:100%;border-collapse:collapse}
@@ -239,14 +239,14 @@ label.check{display:flex;gap:10px;align-items:center;font-weight:550;font-size:1
 
 /* ── Unified Login Screens (Student & Staff/Admin) ─────────────────── */
 .auth-page{display:grid;place-items:center;padding-top:28px;padding-bottom:36px}
-.auth{width:min(100%,440px);padding:28px 30px;border-top:3px solid var(--red)}
+.auth{width:min(100%,440px);padding:28px 30px}
 .auth h1{font-size:26px;margin:4px 0 6px}
 .auth label{margin-top:16px}
 .auth input{min-height:44px;margin-top:6px}
 .auth .button{margin-top:20px;min-height:44px}
 
 .student-auth-page{padding-top:24px;padding-bottom:32px}
-.student-auth-shell{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--red);border-radius:var(--radius-xl);overflow:hidden;box-shadow:var(--shadow-md);width:min(100%,1060px)}
+.student-auth-shell{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);overflow:hidden;box-shadow:var(--shadow-md);width:min(100%,1060px)}
 .student-auth-hero{background:var(--surface-subtle);border-right:1px solid var(--border);padding:32px 34px 28px;display:flex;flex-direction:column;justify-content:space-between;gap:22px;min-width:0}
 .student-auth-brand{display:flex;align-items:center;gap:14px}
 .student-auth-mark{width:58px;height:58px;border-radius:var(--radius-lg);background:var(--black);color:#ffffff;display:grid;place-items:center;font-size:32px;font-weight:800;flex:0 0 auto;border-bottom:3px solid var(--red)}

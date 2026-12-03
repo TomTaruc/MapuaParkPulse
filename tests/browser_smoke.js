@@ -101,15 +101,28 @@ async function main() {
   }
 
   // Detail sections intentionally hide provenance/history/fallback on the Gate
-  // kiosk. Tests reveal the owning <details> before asserting visibility.
+  // kiosk. Tests reveal the owning <details> (and switch to Detailed view when
+  // needed) before asserting visibility.
   async function reveal(page, selector) {
     const locator = page.locator(selector).first();
     await locator.waitFor({ state: "attached", timeout: 15000 });
     await locator.evaluate(node => {
+      if (document.body?.dataset?.kioskView === "standard") {
+        document.querySelector('[data-kiosk-view="detailed"].view-tab')?.click();
+      }
       for (let parent = node.parentElement; parent; parent = parent.parentElement) {
         if (parent.tagName === "DETAILS") parent.open = true;
       }
     });
+  }
+
+  async function openDetailedGate(page) {
+    const view = await page.evaluate(() => document.body?.dataset?.kioskView || "");
+    assert.equal(view, "standard", "Gate kiosk must default to Standard view");
+    assert.equal(await page.locator('[data-kiosk-view="standard"].view-tab').getAttribute("aria-pressed"), "true");
+    await page.locator('[data-kiosk-view="detailed"].view-tab').click();
+    assert.equal(await page.evaluate(() => document.body?.dataset?.kioskView || ""), "detailed", "Detailed view toggle must activate");
+    assert.equal(await page.locator('[data-kiosk-view="detailed"].view-tab').getAttribute("aria-pressed"), "true");
   }
 
   async function assertNoBadDates(page, label) {
@@ -447,6 +460,9 @@ async function main() {
 
     const gate = await openPage(context, "gate@1280x850");
     await gate.goto(base + "/gate", { waitUntil: "domcontentloaded" });
+    await assertViewport(gate, "gate-standard@1280x850", ["#automationPanel", "#laneSwitch", "#cameraStrip", "#autoPlate", "#barrier", ".standard-prototype-bar"]);
+    assert.equal(await gate.locator(".fallback-card").isVisible(), false, "Fallback card stays hidden in default Standard view");
+    await openDetailedGate(gate);
     assert.equal(await gate.locator("#plateInput").count(), 1, "Gate plate input required");
     assert.equal(await gate.locator("#crossBtn").isDisabled(), true, "Crossing must be locked before approval");
     assert((await gate.locator(".simulation-banner").innerText()).includes("Simulation only"), "Kiosk must label simulation");
@@ -595,6 +611,7 @@ async function main() {
     });
 
     await cameraUi.goto(base + "/gate", { waitUntil: "domcontentloaded" });
+    await openDetailedGate(cameraUi);
     await cameraUi.locator("#cameraStrip").waitFor({ timeout: 15000 });
     assert.deepEqual(
       await cameraUi.locator("#cameraDevice option").evaluateAll(options => options.map(option => [option.value, option.textContent.trim()])),
@@ -910,6 +927,7 @@ async function main() {
       window.SpeechSynthesisUtterance = class { constructor(text){this.text=text;} };
     });
     await live.goto(base + "/gate", { waitUntil: "domcontentloaded" });
+    await openDetailedGate(live);
     await live.locator("#ackBtn").waitFor({ timeout: 15000 });
     const entryStart = Date.now();
     const entryEvent = await sendCameraEvent(
@@ -1152,6 +1170,7 @@ async function main() {
     // compensate a live camera authorization above.
     const fallback = await openPage(context, "gate-fallback@1280x850");
     await fallback.goto(base + "/gate", { waitUntil: "domcontentloaded" });
+    await openDetailedGate(fallback);
     const initialFallbackNote = await fallback.locator("#fallbackNote").innerText();
     assert(
       initialFallbackNote.includes("Fallback controls require manual confirmation") ||
@@ -1253,6 +1272,7 @@ async function main() {
       body: previewFrame,
     }));
     await xss.goto(base + "/gate", { waitUntil: "domcontentloaded" });
+    await openDetailedGate(xss);
     await xss.locator("#demoPlateList .plate-chip").first().waitFor({ timeout: 15000 });
     assert.equal(await xss.locator("#demoPlateList img").count(), 0, "Demo plate text must not become markup");
     assert.equal(await xss.locator("#commandLog img").count(), 0, "History text must not become markup");
@@ -1620,6 +1640,18 @@ async function main() {
     const wideGate = await openPage(wideContext, "gate@1366x768");
     await wideGate.goto(base + "/gate", { waitUntil: "domcontentloaded" });
     await wideGate.locator("#autoPlate").waitFor({ timeout: 15000 });
+    await assertViewport(wideGate, "gate-standard@1366x768", ["#automationPanel", "#laneSwitch", "#barrier", "#autoBay"]);
+    const standardBoxes = await wideGate.evaluate(() => Object.fromEntries(
+      ["autoPlate", "autoDecision", "autoBay", "barrier"].map(id => {
+        const rect = document.getElementById(id)?.getBoundingClientRect();
+        return [id, rect ? { top: rect.top, bottom: rect.bottom } : null];
+      })
+    ));
+    for (const [id, rect] of Object.entries(standardBoxes)) {
+      assert(rect && rect.top >= 0 && rect.bottom <= 768,
+        `${id} must be inside the initial 1366x768 laptop viewport (Standard view): ${JSON.stringify(standardBoxes)}`);
+    }
+    await openDetailedGate(wideGate);
     await assertViewport(wideGate, "gate@1366x768", ["#automationPanel", ".decision-strip", "#laneSwitch", "#barrier", "#autoBay"]);
     const primaryBoxes = await wideGate.evaluate(() => Object.fromEntries(
       ["autoPlate", "autoDecision", "autoBay", "barrier"].map(id => {
@@ -1629,7 +1661,7 @@ async function main() {
     ));
     for (const [id, rect] of Object.entries(primaryBoxes)) {
       assert(rect && rect.top >= 0 && rect.bottom <= 768,
-        `${id} must be inside the initial 1366x768 laptop viewport: ${JSON.stringify(primaryBoxes)}`);
+        `${id} must be inside the initial 1366x768 laptop viewport (Detailed view): ${JSON.stringify(primaryBoxes)}`);
     }
     await shot(wideGate, "gate-1366x768.png", true);
     await wideGate.close();
@@ -1648,6 +1680,8 @@ async function main() {
     const mobileGate = await openPage(mobileContext, "gate@390x844");
     await mobileGate.goto(base + "/gate", { waitUntil: "domcontentloaded" });
     await mobileGate.locator("#automationPanel").waitFor({ timeout: 15000 });
+    await assertViewport(mobileGate, "gate-standard@390x844", ["#automationPanel", "#laneSwitch", "#cameraStrip", "#barrier"]);
+    await openDetailedGate(mobileGate);
     assert.equal(await mobileGate.locator("#modeSelect").inputValue(), "manual", "Fallback mode must remain visible at mobile");
     assert((await mobileGate.locator("#fallbackNote").innerText()).length > 0, "Fallback note must remain visible at mobile");
     await assertViewport(mobileGate, "gate@390x844", ["#automationPanel", ".decision-strip", "#laneSwitch", "#plateInput", "#workflow"]);
