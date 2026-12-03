@@ -48,7 +48,7 @@ DEFAULT_TERMINATE_GRACE_S = 0.5
 DEFAULT_FRAME_FRESHNESS_S = 3.0
 DEFAULT_PREVIEW_INTERVAL_S = 0.1
 DEFAULT_PAPER_CONFIRM_FRAMES = 2
-DEFAULT_MIN_CONFIDENCE = 0.6
+DEFAULT_MIN_CONFIDENCE = 0.80
 # V7: a centered ROI keeps the CPU OCR crop small while still covering a
 # phone/printed plate held in the middle of the preview. The kiosk guide is
 # generated from this exact value; resolution is capped for the same reason.

@@ -23,7 +23,7 @@ const server=http.createServer(async(req,res)=>{
  else if(url.pathname.startsWith('/api/browser-gate/')&&!req.headers['x-parkpulse-kiosk']){status=403;result={error:'Auth required'}}
  else if(url.pathname==='/api/browser-gate/state')result=gate();
  else if(url.pathname==='/api/browser-gate/read'){
-  reads++;if(!firstReadAt)firstReadAt=Date.now();assert.equal(body.plate,'ABC1234');assert(body.confidence>=.70);assert(body.confirmationScores.length===(body.confidence>=.75?2:3));assert.equal(body.lane,'entrance');
+  reads++;if(!firstReadAt)firstReadAt=Date.now();assert.equal(body.plate,'ABC1234');assert(body.confidence>=.80);assert(body.confirmationScores.length===(body.confidence>=.85?2:3));assert.equal(body.lane,'entrance');
   if(!auth){auth={id:'auth-1',requestId:body.eventId,decision:'approved',status:'pending',plate:body.plate,bay:'S-11',commandId:'cmd-1',visitId:'visit-1'};result={ok:true,authorizationId:auth.id,bay:'S-11'}}
   else result={ok:false,reason:'ACTIVE_VISIT_EXISTS',detail:'Already inside',authorizationId:'denial-1'};
  }else if(url.pathname==='/api/browser-gate/ack'){acks++;ackAt=Date.now();auth.status='acknowledged';result={ok:true}}

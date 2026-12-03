@@ -280,6 +280,7 @@ class ParkPulseAudit(unittest.TestCase):
         status, result = self.api("/api/admin/students","POST",body,admin)
         self.assertEqual(status,201,result)
         record = result["studentId"]
+        self.assertEqual(self.registry_record(admin,"VTT9099")["parking_eligibility"],"ELIGIBLE")
         token = self.login("202600099",body["password"],"student")
         self.assertEqual(self.counts(self.state(token)),(20,14))
         self.assertEqual(self.api("/api/admin/students","POST",body,admin)[0],409)
@@ -487,6 +488,29 @@ class ParkPulseAudit(unittest.TestCase):
             self.assertEqual(status, 200, exited)
             self.assertTrue(exited["bayReleased"])
             self.assertEqual(self.counts(self.state(admin)), (20, 14))
+
+    def test_v20_registry_parking_eligibility_matches_gate_independently_of_login(self):
+        admin = self.admin_token()
+        for plate, reason in (("VWX5566","STICKER_EXPIRED"),
+                              ("YZA7788","STICKER_EXPIRED"),
+                              ("BCD9900","STICKER_REVOKED")):
+            record = self.registry_record(admin, plate)
+            self.assertEqual(record["parking_eligibility"], reason)
+            self.assertTrue(record["account_active"], "Parking denial does not disable login")
+            self.assertEqual(self.authorize(plate)["reason"], reason)
+        valid = self.registry_record(admin, "ABC1234")
+        self.assertEqual(valid["parking_eligibility"], "ELIGIBLE")
+        self.update_student(admin, valid["id"], enrollment_status="suspended")
+        self.assertEqual(self.registry_record(admin,"ABC1234")["parking_eligibility"],"ENROLLMENT_INACTIVE")
+        self.assertEqual(self.authorize("ABC1234")["reason"],"ENROLLMENT_INACTIVE")
+        self.update_student(admin, valid["id"], enrollment_status="active")
+        self.assertEqual(self.registry_record(admin,"ABC1234")["parking_eligibility"],"ELIGIBLE")
+        expired = self.registry_record(admin,"VWX5566")
+        self.update_student(admin,expired["id"],revoked=True)
+        self.assertEqual(self.registry_record(admin,"VWX5566")["parking_eligibility"],"STICKER_REVOKED")
+        self.update_student(admin,expired["id"],revoked=False)
+        self.assertEqual(self.registry_record(admin,"VWX5566")["parking_eligibility"],"STICKER_EXPIRED")
+        self.assertEqual(self.counts(self.state(admin)),(20,14))
 
     def test_denied_vehicles_get_no_slot_and_no_barrier(self):
         admin = self.admin_token()
