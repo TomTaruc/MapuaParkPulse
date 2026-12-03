@@ -384,7 +384,7 @@ const announcementStart = Date.now();
 function speakOnce(record, phase, message) {
   if (!record || !record.id || !message) return;
   // Do not read historical transactions aloud on initial page load.
-  const timestamp = phase === 'exit' ? record.crossingAt : record.issuedAt;
+  const timestamp = record.issuedAt;
   if (timestamp && timestamp < announcementStart - 1500) return;
   const key = record.id + ':' + phase;
   if (announcementKeys.has(key)) return;
@@ -421,7 +421,7 @@ function announceDecision(record, lane) {
   if (record.decision === 'denied') speakOnce(record,'denial','Access denied. '+(DENIAL_AUDIO[record.reason]||'Please check with security personnel.'));
   else if (record.decision === 'approved' && lane === 'entrance' && record.bay && isActionableAuthorization(record))
     speakOnce(record,'entry','Welcome to Mapúa University! Please proceed to parking slot '+record.bay.replace('-', ' ')+'.');
-  else if (record.decision === 'approved' && lane === 'exit' && record.status === 'crossed')
+  else if (record.decision === 'approved' && lane === 'exit' && isActionableAuthorization(record))
     speakOnce(record,'exit','Thank you for visiting Mapúa University. Have a safe trip!');
 }
 

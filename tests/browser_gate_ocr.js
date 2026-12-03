@@ -5,8 +5,8 @@ const assert=require('assert');
 const fs=require('fs'),http=require('http'),path=require('path');
 const ROOT=path.resolve(__dirname,'..');
 let reads=0,acks=0,crosses=0,auth=null,ackAt=0,readsBefore=0,firstReadAt=0;
-const summary=()=>({available:crosses?13:14,occupied:crosses?21:20,vehiclesInside:crosses?21:20});
-const gate=()=>({lane:'entrance',authorization:auth,barrier:auth&&auth.status==='acknowledged'?'open':'closed',canAck:auth?.status==='pending',canCross:auth?.status==='acknowledged',authorizationHistory:auth?[auth]:[]});
+const summary=()=>({available:crosses===1?13:14,occupied:crosses===1?21:20,vehiclesInside:crosses===1?21:20});
+const gate=lane=>({lane,authorization:auth?.lane===lane?auth:null,barrier:auth&&auth.status==='acknowledged'?'open':'closed',canAck:auth?.status==='pending',canCross:auth?.status==='acknowledged',authorizationHistory:auth?[auth]:[]});
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
  const file={'/gate':'cloud_gate.html','/browser-ocr-frame':'browser_ocr_frame.html','/browser-gate.js':'browser_gate.js','/parkpulse.css':'parkpulse.css'}[url.pathname];
@@ -21,10 +21,10 @@ const server=http.createServer(async(req,res)=>{
  if(url.pathname==='/api/auth/login')result={token:'mock-admin-session'};
  else if(url.pathname==='/api/public/summary')result=summary();
  else if(url.pathname.startsWith('/api/browser-gate/')&&!req.headers['x-parkpulse-kiosk']){status=403;result={error:'Auth required'}}
- else if(url.pathname==='/api/browser-gate/state')result=gate();
+ else if(url.pathname==='/api/browser-gate/state')result=gate(url.searchParams.get('lane')||'entrance');
  else if(url.pathname==='/api/browser-gate/read'){
-  reads++;if(!firstReadAt)firstReadAt=Date.now();assert.equal(body.plate,'ABC1234');assert(body.confidence>=.80);assert(body.confirmationScores.length===(body.confidence>=.85?2:3));assert.equal(body.lane,'entrance');
-  if(!auth){auth={id:'auth-1',requestId:body.eventId,decision:'approved',status:'pending',plate:body.plate,bay:'S-11',commandId:'cmd-1',visitId:'visit-1'};result={ok:true,authorizationId:auth.id,bay:'S-11'}}
+  reads++;if(!firstReadAt)firstReadAt=Date.now();assert.equal(body.plate,'ABC1234');assert(body.confidence>=.80);assert(body.confirmationScores.length===(body.confidence>=.85?2:3));assert.equal(body.lane,crosses===0?'entrance':'exit');
+  if(!auth||(auth.status==='crossed'&&auth.lane==='entrance'&&body.lane==='exit')){auth={id:'auth-'+(crosses+1),lane:body.lane,requestId:body.eventId,decision:'approved',status:'pending',plate:body.plate,bay:'S-11',commandId:'cmd-'+(crosses+1),visitId:'visit-1'};result={ok:true,authorizationId:auth.id,bay:'S-11'}}
   else result={ok:false,reason:'ACTIVE_VISIT_EXISTS',detail:'Already inside',authorizationId:'denial-1'};
  }else if(url.pathname==='/api/browser-gate/ack'){acks++;ackAt=Date.now();auth.status='acknowledged';result={ok:true}}
  else if(url.pathname==='/api/browser-gate/cross'){crosses++;assert(Date.now()-ackAt>=4900);assert.equal(body.authorizationId,auth.id);auth.status='crossed';result={ok:true}}
@@ -88,6 +88,16 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(speech.filter(x=>x.includes('Please proceed to parking slot S 11')).length,1);
   await page.locator('#stop').click();
   assert.equal(await page.locator('#cameraStatus').innerText(),'Camera stopped');
+  await page.locator('#lane').selectOption('exit');
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>window.mockSpoken.some(x=>x.includes('Have a safe trip')),{},{timeout:110000});
+  assert.equal(crosses,1,'Exit voice must precede the simulated exit crossing');
+  await page.waitForFunction(()=>document.querySelector('#crossing').textContent.includes('Simulated crossing confirmed'),{},{timeout:20000});
+  assert.equal(crosses,2);
+  assert.equal(reads,2);
+  assert.equal(acks,2);
+  assert.equal(await page.evaluate(()=>window.mockSpoken.filter(x=>x.includes('Have a safe trip')).length),1);
+  await page.locator('#stop').click();
   console.log('PASS V12 self-hosted browser Gate: real OCR on synthetic frames, authorization, crossing delay, speech and continuous plate deduplication');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});

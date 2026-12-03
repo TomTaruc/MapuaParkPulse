@@ -131,7 +131,7 @@ async function submit(read,run){
   if(run!==epoch||!token)return;
   $('plate').textContent=body.plate;
   const id=response.authorizationId;
-  if(response.ok&&id){owned=id;ackSeen=0;completed=false;$('decision').className='decision approved';$('decision').textContent='Access approved';$('bay').textContent='Parking slot: '+(response.bay||response.visit?.bay||'—');$('lane').disabled=true}
+  if(response.ok&&id){owned=id;ackSeen=0;completed=false;$('decision').className='decision approved';$('decision').textContent='Access approved';$('bay').textContent='Parking slot: '+(response.bay||response.visit?.bay||'—');$('lane').disabled=true;if(body.lane==='exit')say(id+':exit','Thank you for visiting Mapúa University. Have a safe trip!')}
   else{$('decision').className='decision denied';$('decision').textContent='Access denied · '+(response.detail||response.display||response.reason||'Not authorized');$('bay').textContent='No new parking assignment';say(body.eventId,'Access denied. '+(response.detail||'Vehicle not authorized.'))}
  }catch(e){error(e.message+' — remove the plate before trying again.')}finally{submitting=false;if(!owned)$('lane').disabled=false}
 }
@@ -196,10 +196,11 @@ async function poll(){
   $('decision').className='decision approved';$('decision').textContent='Access approved';
   $('bay').textContent=(lane==='exit'?'Previous slot: ':'Assigned slot: ')+(auth.bay||'—');
   if(lane==='entrance'&&auth.bay)say(auth.id+':entry','Welcome to Mapúa University! Please proceed to parking slot '+auth.bay.replace('-',' ')+'.');
+  if(lane==='exit'&&['pending','acknowledged'].includes(auth.status))say(auth.id+':exit','Thank you for visiting Mapúa University. Have a safe trip!');
   if(auth.status==='expired'){error('Authorization expired; remove the plate before trying again');owned=null;submitted=null;$('lane').disabled=false;$('crossing').textContent='Authorization expired';return}
   if(auth.status==='crossed'){
    completed=true;owned=null;submitted=null;$('lane').disabled=false;$('arm').classList.remove('open');$('barrier').textContent='Closed';$('crossing').textContent='Simulated crossing confirmed';
-   if(lane==='exit'){$('bay').textContent=(summary.bayCounts&&auth.bay?'Previous slot: '+auth.bay:'Previous slot: —');say(auth.id+':exit','Thank you for visiting Mapúa University. Have a safe trip!');}
+   if(lane==='exit'){$('bay').textContent=(summary.bayCounts&&auth.bay?'Previous slot: '+auth.bay:'Previous slot: —');}
    return;
   }
   if(gate.canAck&&auth.commandId){const ack=await api('/api/browser-gate/ack',{commandId:auth.commandId});if(!ack.ok)throw Error(ack.reason||ack.error||'Barrier acknowledgment failed');return}
