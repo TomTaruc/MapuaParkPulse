@@ -3579,6 +3579,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(503, {"error": "Gate kiosk page is not installed yet"})
         if path == "/Basement_Map_Vector.svg":
             return self.serve_file(ROOT / "Basement_Map_Vector.svg", "image/svg+xml")
+        if path == "/parkpulse.css":
+            return self.serve_file(ROOT / "parkpulse.css", "text/css; charset=utf-8")
 
         # API
         if path == "/api/health":

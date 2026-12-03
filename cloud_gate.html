@@ -1,11 +1,784 @@
-<!doctype html><html lang="en" data-ui-revision="13"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mapúa ParkPulse | Gate</title><style>
-:root{--red:#c8102e;--redDeep:#95132a;--black:#151515;--ink:#222;--muted:#62666b;--border:#dadde0;--bg:#f7f7f7;--surface:#fff;--shadow:0 2px 14px rgba(0,0,0,.025)}
-*{box-sizing:border-box}html{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}body{margin:0;min-width:280px;min-height:100vh;display:flex;flex-direction:column}button,input,select{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.52}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #0a63bd;outline-offset:2px}h1,h2,h3{margin:0;letter-spacing:-.025em;color:var(--black)}h1{font-size:32px;line-height:1.2}h2{font-size:20px}p{line-height:1.55}strong,b{font-weight:700}
-.top{background:#fff;border-bottom:1px solid var(--border)}.top-inner{max-width:1360px;margin:auto;padding:14px 32px;display:flex;gap:18px;align-items:center;justify-content:space-between;min-height:72px}.brand{font-size:23px;letter-spacing:-.06em;white-space:nowrap;font-weight:800}.brand b{color:var(--red)}.hub-nav{display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.hub-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 12px;border-radius:6px;border:1px solid transparent;text-decoration:none;font-size:13px;white-space:nowrap;font-weight:750;color:#333}.hub-nav a:hover,.hub-nav a:focus-visible{border-color:#ddd;background:#f5f5f5}
-.page{max-width:1344px;margin:0 auto;flex:1;width:100%;padding:28px 32px 32px}.title{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}.title h1{margin:5px 0 6px}.eyebrow{font-size:12px;color:#555d62;font-weight:750;letter-spacing:.09em;text-transform:uppercase;margin:0 0 6px}.subtle,.support,small{color:var(--muted);line-height:1.5}.subtle{margin:0;font-size:14px}.support,small{font-size:12px}.mode-label{font-size:12px;font-weight:700;border:1px solid var(--border);padding:8px 11px;border-radius:5px;background:#fff;white-space:nowrap;margin-top:4px}
-.panel{min-width:0;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:20px;box-shadow:var(--shadow)}.panel h2{margin-bottom:12px}.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.toolbar{display:flex;align-items:flex-end;justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:16px;padding:12px 16px}.toolbar label{min-width:145px;margin:0}.toolbar select{display:block;margin-top:5px}.button,button{background:var(--red);color:#fff;min-height:44px;padding:10px 16px;border:1px solid var(--red);border-radius:5px;font-weight:750}.button:hover:not(:disabled),button:hover:not(:disabled){background:var(--redDeep)}button.secondary{background:white;border-color:#aaa;color:#242424}button.secondary:hover:not(:disabled){background:#f2f2f2}label{display:block;font-size:13px;font-weight:700;margin:10px 0 0}input:not([type=checkbox]):not([type=range]),select{min-height:42px;padding:9px 11px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--ink);width:100%}#sticker{margin-top:6px}
-.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:stretch}.preview{position:relative;background:#111;border-radius:6px;overflow:hidden;aspect-ratio:16/9}.preview video{width:100%;height:100%;object-fit:contain;display:block}.roi{position:absolute;left:8%;right:8%;top:23%;bottom:23%;border:2px solid #d71936;border-radius:4px;pointer-events:none}.roi span{background:#c8102e;color:white;font-size:11px;padding:4px;position:absolute;top:0;left:0}.camera-status{margin:10px 0 0;min-height:22px;font-size:13px;font-weight:650;overflow-wrap:anywhere;color:#444}.camera-help{display:block;margin-top:8px}
-.transaction-panel{display:flex;flex-direction:column}.transaction-summary{border:1px solid var(--border);border-radius:6px;background:#fafafa;padding:12px 14px}.plate{font-size:clamp(26px,3.5vw,44px);font-weight:800;line-height:1.2;overflow-wrap:anywhere;margin:3px 0 8px;color:var(--black);letter-spacing:-.025em}.decision{font-weight:750;border-left:4px solid #bbb;padding-left:10px;margin:8px 0}.approved{border-color:#187342;color:#146236}.denied{border-color:var(--red);color:var(--redDeep)}#bay{margin:7px 0 0;color:var(--muted);font-weight:650}.barrier{display:flex;align-items:center;gap:15px;margin:14px 0;padding:10px 12px;border:1px solid var(--border);border-radius:6px;background:#fff;min-height:93px}.barrier p{margin:4px 0;color:var(--muted);font-size:13px}.arm{width:88px;height:9px;background:repeating-linear-gradient(90deg,#c8102e 0 13px,#fff 13px 26px);border:1px solid #555;transform-origin:left center;transition:transform .6s ease}.arm.open{transform:rotate(-65deg)}.barrier-visual{width:100px;height:85px;display:flex;align-items:flex-end;padding:0 0 7px 3px;flex:0 0 auto}.voice-controls{gap:8px 12px;margin-bottom:14px}.voice-controls label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;white-space:nowrap}.voice-controls input[type=range]{width:88px;max-width:100%;accent-color:var(--red)}.voice-controls input[type=checkbox]{accent-color:var(--red)}.voice-controls button{min-height:36px;padding:7px 10px;font-size:12px}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto}.metrics div{border:1px solid var(--border);background:#fff;border-radius:6px;padding:11px;min-width:0;font-size:11px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.metrics b{display:block;margin-top:4px;font-size:25px;letter-spacing:-.025em;color:var(--black)}
-.backup{margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 16px}.backup h2{font-size:15px;margin:0 0 3px}.backup p{margin:0}.backup a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 12px;border:1px solid #aaa;border-radius:5px;font-weight:750;text-decoration:none;color:#242424;white-space:nowrap}.backup a:hover{background:#f5f5f5}#error{color:var(--redDeep);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px;border-left:4px solid var(--red);background:#fff5f5;padding:10px 13px}#error:empty{display:none}.footer{max-width:none;width:100%;min-height:55px;margin:0;background:#fff;border-top:1px solid var(--border);text-align:center;display:flex;align-items:center;justify-content:center;padding:18px 24px;color:var(--muted);font-size:12px;line-height:1.5}.footer strong{font-weight:650;color:#242424}[hidden]{display:none!important}iframe{display:none}
-@media(max-width:1100px){.page{padding:26px 20px 32px}.panel{padding:16px}.voice-controls{gap:8px}}@media(max-width:780px){.top-inner{padding:15px 16px;flex-wrap:wrap;gap:9px 12px}.brand{font-size:21px}.hub-nav{margin-left:auto;gap:2px}.hub-nav a{padding:7px 9px;font-size:12px}.page{padding:23px 16px 30px}.grid{grid-template-columns:1fr}.title{flex-wrap:wrap}.toolbar{padding:12px}.backup{flex-wrap:wrap}.footer{padding:16px;font-size:11px}}@media(max-width:520px){h1{font-size:28px}.brand{font-size:19px}.toolbar label{flex:1 0 100%}.toolbar button{flex:1 1 0;min-width:0;padding:9px 8px}.metrics div{padding:8px;font-size:10px}.metrics b{font-size:22px}.backup a{width:100%;white-space:normal}.voice-controls label{white-space:normal}}@media(prefers-reduced-motion:reduce){.arm{transition:none}}
-</style></head><body><header class="top"><div class="top-inner"><div class="brand"><span>Mapúa</span><b>ParkPulse</b></div><nav class="hub-nav" aria-label="Main navigation"><a href="/">Home</a><a href="/student">Student</a><a href="/admin">Admin</a></nav></div></header><main class="page"><div class="title"><div><p class="eyebrow">GATE</p><h1>Gate kiosk</h1><p class="subtle">Vehicle entry and exit</p></div><span class="mode-label">Simulated barrier and crossing</span></div><p id="error" role="alert"></p><div id="kiosk"><div class="panel toolbar controls"><label>Lane <select id="lane"><option value="entrance">Entrance</option><option value="exit">Exit</option></select></label><button id="start">Start camera</button><button id="stop" class="secondary" disabled>Stop camera</button></div><div class="grid"><section class="panel camera-panel"><h2>Live camera</h2><div class="preview"><video id="video" playsinline muted autoplay></video><div class="roi"><span>OCR AREA</span></div></div><p id="cameraStatus" class="camera-status" aria-live="polite">Camera stopped</p><label>Sticker ID (if required)<input id="sticker" autocomplete="off" placeholder="Enter sticker ID if required"></label><small class="camera-help">Keep the plate inside the red frame. Remove it before scanning the next vehicle.</small><canvas id="crop" hidden></canvas><iframe id="ocrFrame" sandbox="allow-scripts allow-same-origin" title="Isolated OCR engine"></iframe></section><section class="panel transaction-panel"><h2>Current parking transaction</h2><div class="transaction-summary"><p class="eyebrow">LICENSE PLATE</p><div id="plate" class="plate">—</div><p id="decision" class="decision" aria-live="polite">Awaiting plate</p><p id="bay">Parking slot: —</p></div><div class="barrier"><div class="barrier-visual"><div id="arm" class="arm"></div></div><div><strong id="barrier">Closed</strong><p id="crossing">No active crossing</p></div></div><div class="controls voice-controls"><label><input id="audio" type="checkbox" checked> Voice announcements</label><label>Volume <input id="volume" type="range" min="0" max="1" step=".1" value=".8"></label><button id="voice" class="secondary">Test voice</button></div><div class="metrics"><div>Available<b id="available">—</b></div><div>Occupied<b id="occupied">—</b></div><div>Inside<b id="inside">—</b></div></div></section></div></div><section class="panel backup"><div><h2>Backup camera</h2><p class="support">Use the local bridge if the browser camera is unavailable. Use one kiosk per lane.</p></div><a href="http://127.0.0.1:3001/gate">Open local Gate backup</a></section></main><footer class="footer"><strong>Created by Group TTLDLR: Taruc, Tan, Laguador, Dalog, Lozano, Ruanes - IE103-2-AC2</strong></footer><script src="/browser-gate.js?revision=fast-scan-2"></script></body></html>
+<!doctype html>
+<html lang="en" data-ui-revision="13">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mapúa ParkPulse | Gate</title>
+  <link rel="stylesheet" href="/parkpulse.css?v=16">
+  <style>
+    .title {
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .title h1 {
+      margin: 2px 0 4px;
+    }
+    .title-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .mode-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 6px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .panel h2 {
+      margin-bottom: 14px;
+      font-size: 17px;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .toolbar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      gap: 10px 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding: 14px 18px;
+    }
+    .toolbar label {
+      min-width: 170px;
+      margin: 0;
+    }
+    .toolbar select {
+      display: block;
+      margin-top: 5px;
+    }
+    button:not(.view-tab) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: var(--red);
+      color: #ffffff;
+      min-height: 40px;
+      padding: 0 16px;
+      border: 1px solid var(--red);
+      border-radius: var(--radius-sm);
+      font-size: 13.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    button:not(.view-tab):hover:not(:disabled) {
+      background: var(--red-hover);
+      border-color: var(--red-hover);
+    }
+    button.secondary {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+    button.secondary:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: #9fa8b3;
+      color: var(--black);
+    }
+    .sticker-field {
+      margin-top: 12px;
+    }
+    #sticker {
+      margin-top: 5px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    /* Strict OCR ROI preservation: 16/9 preview, object-fit:contain video, exact 8%/23% ROI coordinates */
+    .preview {
+      position: relative;
+      background: #101215;
+      border: 1px solid #262b31;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+    }
+    .preview video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .roi {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      top: 23%;
+      bottom: 23%;
+      border: 2px solid #d71936;
+      border-radius: 4px;
+      pointer-events: none;
+      box-shadow: 0 0 0 9999px rgba(10, 12, 16, 0.22);
+    }
+    .roi span {
+      background: var(--red);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 3px 7px;
+      border-radius: 0 0 4px 0;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    .camera-status {
+      margin: 12px 0 0;
+      min-height: 36px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      font-size: 13px;
+      font-weight: 650;
+      overflow-wrap: anywhere;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+    }
+    .camera-help {
+      display: block;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .transaction-panel {
+      display: flex;
+      flex-direction: column;
+    }
+    .transaction-summary {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      padding: 14px 16px;
+    }
+    .transaction-summary .eyebrow {
+      margin-bottom: 4px;
+    }
+    .plate {
+      font-size: clamp(28px, 3.4vw, 42px);
+      font-weight: 800;
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+      margin: 2px 0 10px;
+      color: var(--black);
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+    }
+    .decision {
+      font-weight: 750;
+      font-size: 13.5px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      padding: 8px 12px;
+      margin: 0 0 10px;
+      color: var(--ink-secondary);
+    }
+    .decision.approved {
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+    .decision.denied {
+      border-color: var(--red-border);
+      background: var(--red-soft);
+      color: var(--red-deep);
+    }
+    #bay {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 13.5px;
+      font-weight: 650;
+    }
+    .barrier {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin: 14px 0;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      min-height: 98px;
+    }
+    .barrier strong {
+      display: block;
+      font-size: 15px;
+      color: var(--black);
+    }
+    .barrier p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .barrier-visual {
+      position: relative;
+      width: 112px;
+      height: 82px;
+      display: flex;
+      align-items: flex-end;
+      padding: 0 0 14px 14px;
+      flex: 0 0 auto;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+    .barrier-visual::before {
+      content: "";
+      position: absolute;
+      left: 8px;
+      bottom: 0;
+      width: 14px;
+      height: 24px;
+      background: var(--black);
+      border-radius: 3px 3px 0 0;
+    }
+    .arm {
+      position: relative;
+      z-index: 1;
+      width: 86px;
+      height: 9px;
+      background: repeating-linear-gradient(90deg, var(--red) 0 12px, #ffffff 12px 24px);
+      border: 1px solid #434a52;
+      border-radius: 2px;
+      transform-origin: left center;
+      transition: transform 0.6s ease;
+    }
+    .arm.open {
+      transform: rotate(-65deg);
+    }
+    .voice-controls {
+      gap: 8px 14px;
+      margin-bottom: 14px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+    }
+    .voice-controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+    .voice-controls input[type="range"] {
+      width: 88px;
+      max-width: 100%;
+    }
+    .voice-controls button {
+      min-height: 32px;
+      padding: 0 11px;
+      font-size: 12px;
+      margin-left: auto;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: auto;
+    }
+    .metrics div {
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      min-width: 0;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .metrics b {
+      display: block;
+      margin-top: 4px;
+      font-size: 26px;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      color: var(--black);
+      font-variant-numeric: tabular-nums;
+    }
+    /* Optional Prototype Detail Panel (hidden in default Standard view) */
+    .prototype-detail {
+      margin-top: 16px;
+      display: grid;
+      gap: 16px;
+    }
+    .detail-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .detail-head h2 {
+      margin: 2px 0 0;
+      font-size: 16px;
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .detail-cell {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      padding: 10px 12px;
+      min-width: 0;
+    }
+    .detail-cell span {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 750;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .detail-cell strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--black);
+      overflow-wrap: anywhere;
+    }
+    .proto-workflow {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .proto-workflow li {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 11px;
+      background: var(--surface);
+      min-width: 0;
+    }
+    .proto-workflow li > b {
+      display: inline-grid;
+      place-items: center;
+      width: 21px;
+      height: 21px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #e7eaee;
+      color: var(--ink-secondary);
+      font-size: 11px;
+    }
+    .proto-workflow li strong {
+      display: block;
+      font-size: 12.5px;
+      color: var(--black);
+    }
+    .proto-workflow li small {
+      display: block;
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .proto-workflow li[data-step-state="active"] {
+      border-color: var(--red-border);
+      background: var(--red-soft);
+    }
+    .proto-workflow li[data-step-state="active"] > b {
+      background: var(--red);
+      color: #ffffff;
+    }
+    .proto-workflow li[data-step-state="done"] {
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+    }
+    .proto-workflow li[data-step-state="done"] > b {
+      background: var(--ok);
+      color: #ffffff;
+    }
+    .proto-workflow li[data-step-state="blocked"] {
+      border-color: var(--red-border);
+      background: var(--red-soft);
+    }
+    .proto-workflow li[data-step-state="blocked"] > b {
+      background: var(--red-deep);
+      color: #ffffff;
+    }
+    .proto-notes {
+      margin: 12px 0 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      font-size: 12px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+    .backup {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 18px;
+    }
+    .backup h2 {
+      font-size: 15px;
+      margin: 0 0 2px;
+    }
+    .backup p {
+      margin: 0;
+      font-size: 12.5px;
+    }
+    .backup a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      padding: 0 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      color: var(--ink);
+      white-space: nowrap;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+    .backup a:hover {
+      background: var(--surface-subtle);
+      border-color: #9fa8b3;
+      color: var(--black);
+    }
+    #error {
+      color: var(--red-deep);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 0 0 14px;
+      border: 1px solid var(--red-border);
+      border-radius: var(--radius-sm);
+      background: var(--red-soft);
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    #error:empty {
+      display: none;
+    }
+    iframe {
+      display: none;
+    }
+    @media (max-width: 1100px) {
+      .panel {
+        padding: 16px 18px;
+      }
+      .voice-controls {
+        gap: 8px 10px;
+      }
+      .detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .proto-workflow {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 780px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .title {
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      .title-actions {
+        justify-content: flex-start;
+      }
+      .toolbar {
+        padding: 12px 14px;
+      }
+      .backup {
+        flex-wrap: wrap;
+      }
+      .voice-controls button {
+        margin-left: 0;
+      }
+      .proto-workflow {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 520px) {
+      .top-inner {
+        padding: 10px 12px;
+        gap: 6px;
+      }
+      .brand {
+        font-size: 17.5px;
+      }
+      .hub-nav {
+        gap: 2px;
+      }
+      .hub-nav a {
+        padding: 6px 8px;
+        font-size: 12px;
+        min-height: 34px;
+      }
+      .toolbar label {
+        flex: 1 0 100%;
+      }
+      .toolbar button {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0 10px;
+      }
+      .metrics div {
+        padding: 9px 10px;
+        font-size: 10px;
+      }
+      .metrics b {
+        font-size: 22px;
+      }
+      .detail-grid {
+        grid-template-columns: 1fr;
+      }
+      .backup a {
+        width: 100%;
+        white-space: normal;
+      }
+      .voice-controls label {
+        white-space: normal;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .arm {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body data-kiosk-view="standard">
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand"><span>Mapúa</span><b>ParkPulse</b></div>
+      <nav class="hub-nav" aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/student">Student</a>
+        <a href="/admin">Admin</a>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <div class="title">
+      <div>
+        <p class="eyebrow">GATE</p>
+        <h1>Gate kiosk</h1>
+        <p class="subtle">Vehicle entry and exit</p>
+      </div>
+      <div class="title-actions">
+        <span class="mode-label">Simulated barrier and crossing</span>
+        <div class="view-switch" role="group" aria-label="Kiosk display mode">
+          <button type="button" class="view-tab" data-kiosk-view="standard" aria-pressed="true">Standard view</button>
+          <button type="button" class="view-tab" data-kiosk-view="detailed" aria-pressed="false">Detailed view</button>
+        </div>
+      </div>
+    </div>
+    <p id="error" role="alert"></p>
+    <div id="kiosk">
+      <div class="panel toolbar controls">
+        <label>Lane
+          <select id="lane">
+            <option value="entrance">Entrance</option>
+            <option value="exit">Exit</option>
+          </select>
+        </label>
+        <button id="start">Start camera</button>
+        <button id="stop" class="secondary" disabled>Stop camera</button>
+      </div>
+      <div class="grid">
+        <section class="panel camera-panel">
+          <h2>Live camera</h2>
+          <div class="preview">
+            <video id="video" playsinline muted autoplay></video>
+            <div class="roi"><span>OCR AREA</span></div>
+          </div>
+          <p id="cameraStatus" class="camera-status" aria-live="polite">Camera stopped</p>
+          <label class="sticker-field">Sticker ID (if required)
+            <input id="sticker" autocomplete="off" placeholder="Enter sticker ID if required">
+          </label>
+          <small class="camera-help">Keep the plate inside the red frame. Remove it before scanning the next vehicle.</small>
+          <canvas id="crop" hidden></canvas>
+          <iframe id="ocrFrame" sandbox="allow-scripts allow-same-origin" title="Isolated OCR engine"></iframe>
+        </section>
+        <section class="panel transaction-panel">
+          <h2>Current parking transaction</h2>
+          <div class="transaction-summary">
+            <p class="eyebrow">LICENSE PLATE</p>
+            <div id="plate" class="plate">—</div>
+            <p id="decision" class="decision" aria-live="polite">Awaiting plate</p>
+            <p id="bay">Parking slot: —</p>
+          </div>
+          <div class="barrier">
+            <div class="barrier-visual"><div id="arm" class="arm"></div></div>
+            <div>
+              <strong id="barrier">Closed</strong>
+              <p id="crossing">No active crossing</p>
+            </div>
+          </div>
+          <div class="controls voice-controls">
+            <label><input id="audio" type="checkbox" checked> Voice announcements</label>
+            <label>Volume <input id="volume" type="range" min="0" max="1" step=".1" value=".8"></label>
+            <button id="voice" class="secondary">Test voice</button>
+          </div>
+          <div class="metrics">
+            <div>Available<b id="available">—</b></div>
+            <div>Occupied<b id="occupied">—</b></div>
+            <div>Inside<b id="inside">—</b></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section id="prototypeDetailPanel" class="prototype-detail" aria-label="Detailed prototype workflow and telemetry" hidden>
+      <div class="panel">
+        <div class="detail-head">
+          <div>
+            <p class="eyebrow">PROTOTYPE DETAIL</p>
+            <h2>Gate workflow &amp; transaction telemetry</h2>
+          </div>
+          <span class="pill">Live browser OCR · Simulated barrier</span>
+        </div>
+        <div class="detail-grid">
+          <div class="detail-cell"><span>Active lane</span><strong id="detailLane">Entrance</strong></div>
+          <div class="detail-cell"><span>Camera / OCR state</span><strong id="detailCamera">Camera stopped</strong></div>
+          <div class="detail-cell"><span>Detected plate</span><strong id="detailPlate">—</strong></div>
+          <div class="detail-cell"><span>Authorization result</span><strong id="detailDecision">Awaiting plate</strong></div>
+          <div class="detail-cell"><span>Slot assignment</span><strong id="detailBay">Parking slot: —</strong></div>
+          <div class="detail-cell"><span>Barrier state</span><strong id="detailBarrier">Closed</strong></div>
+          <div class="detail-cell"><span>Crossing state</span><strong id="detailCrossing">No active crossing</strong></div>
+          <div class="detail-cell"><span>Shared counts</span><strong id="detailCounts">— available · — occupied · — inside</strong></div>
+        </div>
+        <ol class="proto-workflow" style="margin-top:14px" aria-label="Simulated gate workflow steps">
+          <li id="protoStep1" data-step-state="pending"><b>1</b><div><strong>Plate evidence</strong><small id="protoStep1Note">Awaiting camera read</small></div></li>
+          <li id="protoStep2" data-step-state="pending"><b>2</b><div><strong>Server authorization</strong><small id="protoStep2Note">Eligibility not checked yet</small></div></li>
+          <li id="protoStep3" data-step-state="pending"><b>3</b><div><strong>Simulated barrier</strong><small id="protoStep3Note">Barrier closed</small></div></li>
+          <li id="protoStep4" data-step-state="pending"><b>4</b><div><strong>Simulated crossing</strong><small id="protoStep4Note">No active crossing</small></div></li>
+          <li id="protoStep5" data-step-state="pending"><b>5</b><div><strong>Occupancy sync</strong><small id="protoStep5Note">Updates Student &amp; Admin live</small></div></li>
+        </ol>
+        <p class="proto-notes"><strong>Prototype provenance:</strong> License plates are read locally inside the isolated OCR frame and verified on the server against active student enrollment, valid non-revoked stickers, and live slot capacity. Barrier movement and vehicle crossing remain simulated; for manual fallback entry or demo plate testing, open the local Gate backup below.</p>
+      </div>
+    </section>
+
+    <section class="panel backup">
+      <div>
+        <h2>Backup camera</h2>
+        <p class="support">Use the local bridge if the browser camera is unavailable. Use one kiosk per lane.</p>
+      </div>
+      <a href="http://127.0.0.1:3001/gate">Open local Gate backup</a>
+    </section>
+  </main>
+  <footer class="footer"><strong>Created by Group TTLDLR: Taruc, Tan, Laguador, Dalog, Lozano, Ruanes - IE103-2-AC2</strong></footer>
+  <script src="/browser-gate.js?revision=fast-scan-2"></script>
+  <script>
+    (function () {
+      const panel = document.getElementById('prototypeDetailPanel');
+      const tabs = Array.from(document.querySelectorAll('[data-kiosk-view]'));
+      function setView(mode) {
+        const next = mode === 'detailed' ? 'detailed' : 'standard';
+        document.body.dataset.kioskView = next;
+        if (panel) panel.hidden = next !== 'detailed';
+        tabs.forEach(btn => {
+          btn.setAttribute('aria-pressed', btn.dataset.kioskView === next ? 'true' : 'false');
+        });
+      }
+      tabs.forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.kioskView)));
+
+      function textOf(id) {
+        return (document.getElementById(id)?.textContent || '').trim();
+      }
+      function syncDetail() {
+        const laneVal = document.getElementById('lane')?.value === 'exit' ? 'Exit' : 'Entrance';
+        const cam = textOf('cameraStatus') || 'Camera stopped';
+        const plate = textOf('plate') || '—';
+        const decEl = document.getElementById('decision');
+        const dec = textOf('decision') || 'Awaiting plate';
+        const approved = decEl?.classList.contains('approved');
+        const denied = decEl?.classList.contains('denied');
+        const bay = textOf('bay') || 'Parking slot: —';
+        const barrier = textOf('barrier') || 'Closed';
+        const crossing = textOf('crossing') || 'No active crossing';
+        const avail = textOf('available') || '—';
+        const occ = textOf('occupied') || '—';
+        const inside = textOf('inside') || '—';
+
+        const map = {
+          detailLane: laneVal,
+          detailCamera: cam,
+          detailPlate: plate,
+          detailDecision: dec,
+          detailBay: bay,
+          detailBarrier: barrier,
+          detailCrossing: crossing,
+          detailCounts: `${avail} available · ${occ} occupied · ${inside} inside`
+        };
+        Object.entries(map).forEach(([id, val]) => {
+          const node = document.getElementById(id);
+          if (node) node.textContent = val;
+        });
+
+        const hasPlate = plate && plate !== '—';
+        const done = /confirmed|completed|released|parked/i.test(crossing);
+        const barrierOpen = /open|rais/i.test(barrier);
+        const setStep = (id, state, note) => {
+          const li = document.getElementById(id);
+          const small = document.getElementById(id + 'Note');
+          if (li) li.setAttribute('data-step-state', state);
+          if (small) small.textContent = note;
+        };
+        setStep('protoStep1', hasPlate ? 'done' : (/scanning|ready|ocr/i.test(cam) ? 'active' : 'pending'), hasPlate ? `Plate ${plate}` : cam);
+        setStep('protoStep2', approved ? 'done' : (denied ? 'blocked' : 'pending'), dec);
+        setStep('protoStep3', done ? 'done' : (barrierOpen ? 'active' : (denied ? 'blocked' : 'pending')), barrier);
+        setStep('protoStep4', done ? 'done' : (approved ? 'active' : (denied ? 'blocked' : 'pending')), crossing);
+        setStep('protoStep5', done ? 'done' : 'pending', done ? 'Shared counts updated' : 'Updates Student & Admin live');
+      }
+
+      const observer = new MutationObserver(syncDetail);
+      ['cameraStatus', 'plate', 'decision', 'bay', 'barrier', 'crossing', 'available', 'occupied', 'inside'].forEach(id => {
+        const node = document.getElementById(id);
+        if (node) observer.observe(node, { childList: true, characterData: true, attributes: true, subtree: true });
+      });
+      document.getElementById('lane')?.addEventListener('change', syncDetail);
+      syncDetail();
+    })();
+  </script>
+</body>
+</html>

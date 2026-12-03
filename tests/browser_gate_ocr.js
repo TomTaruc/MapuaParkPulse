@@ -9,8 +9,8 @@ const summary=()=>({available:crosses?13:14,occupied:crosses?21:20,vehiclesInsid
 const gate=()=>({lane:'entrance',authorization:auth,barrier:auth&&auth.status==='acknowledged'?'open':'closed',canAck:auth?.status==='pending',canCross:auth?.status==='acknowledged',authorizationHistory:auth?[auth]:[]});
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
- const file={'/gate':'cloud_gate.html','/browser-ocr-frame':'browser_ocr_frame.html','/browser-gate.js':'browser_gate.js'}[url.pathname];
- if(file){res.writeHead(200,{'Content-Type':file.endsWith('.js')?'application/javascript':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(ROOT,file)))}
+ const file={'/gate':'cloud_gate.html','/browser-ocr-frame':'browser_ocr_frame.html','/browser-gate.js':'browser_gate.js','/parkpulse.css':'parkpulse.css'}[url.pathname];
+ if(file){res.writeHead(200,{'Content-Type':file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(ROOT,file)))}
  const mapping=[['/ocr-assets/v1/engine/','.ocr-assets/engine/'],['/ocr-assets/v1/core/','.ocr-assets/core/'],['/ocr-assets/v1/lang/','.ocr-assets/lang/']].find(([prefix])=>url.pathname.startsWith(prefix));
  if(mapping){const suffix=url.pathname.slice(mapping[0].length);const asset=path.join(ROOT,mapping[1],suffix);
   if(!fs.existsSync(asset)||!fs.statSync(asset).isFile()){res.writeHead(404);return res.end()}
