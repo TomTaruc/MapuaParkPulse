@@ -75,6 +75,8 @@ class BridgeHandler(server.Handler):
             path=urlsplit(self.path).path
             if path in ("/","/gate","/gate.html","/kiosk"):
                 return self.serve_file(server.ROOT/"gate.html")
+            if path=="/parkpulse.css":
+                return self.serve_file(server.ROOT/"parkpulse.css","text/css; charset=utf-8")
             if path=="/api/gate/camera/devices":
                 return self.respond(200,self.server.manager.devices_payload())
             if path=="/api/gate/camera/status":
